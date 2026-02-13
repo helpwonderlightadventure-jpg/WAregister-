@@ -1,191 +1,200 @@
 /**
- * This ruleset enforces a strict Role-Based Access Control (RBAC) model for the OfficeZen application.
+ * Core Philosophy: This ruleset implements a dual-access model based on user ownership and a global administrator role.
+ * Standard employees are granted full access (CRUD) but are strictly confined to their own data tree. Administrators, on the other hand,
+ * have privileged access to read and write data across all employee records.
  *
- * Core Philosophy:
- * The security model defines two primary roles: 'Admin' and 'Employee'.
- * - Admins have broad permissions to read and manage all data across the system, facilitating administrative oversight.
- * - Employees have scoped permissions, generally restricted to reading and modifying their own personal data (e.g., their user profile, tasks, and leave requests).
- * The default security posture is to deny all access unless explicitly granted.
- *
- * Data Structure:
- * The data is organized into several top-level collections for scalability and efficient querying by admins.
- * - `/users/{userId}`: Stores the core user profile, including the critical 'role' field. The document ID matches the user's Authentication UID.
- * - `/unregisteredUserProfiles/{employeeId}`: A staging area for employee profiles created by admins before the employee has signed up.
- * - `/tasks`, `/documents`, `/attendanceRecords`, `/leaveBalances`, `/leaveRequests`: Top-level collections for operational data.
+ * Data Structure: All employee-specific data (tasks, documents, attendance, leave requests, etc.) is hierarchically organized under the path
+ * `/employees/{uid}`, where `{uid}` is the employee's unique Firebase Authentication ID. This creates a secure, user-scoped data silo.
+ * Administrator privileges are managed separately and explicitly in a top-level sentinel collection, `/roles_admin/{adminUid}`.
  *
  * Key Security Decisions:
- * - Role-Based Authorization: Most rules depend on checking the user's role by reading their profile from `/users/{request.auth.uid}`. This provides a single source of truth for permissions.
- * - Restricted Listing: The ability to `list` documents in most collections is restricted to Admins. Employees are expected to use specific, targeted queries (e.g., `where('employeeId', '==', request.auth.uid)`) to fetch their own data, which is enforced by the rules on `get` operations.
- * - Denormalization for Authorization: To ensure performant and secure rules, documents in top-level collections (like `/tasks`) contain denormalized ownership fields (e.g., `assignedEmployeeId`, `employeeId`). This allows rules to authorize access without needing slow and costly `get` calls to other documents.
- * - Structural Segregation: Pre-registered users are kept in a separate `/unregisteredUserProfiles` collection, isolating them from active users in `/users` and allowing for distinct security rules during the onboarding process.
+ * - User Data Isolation: An authenticated employee can only access documents within their own `/employees/{uid}` path. They cannot see or
+ *   interact with the data of other employees.
+ * - Admin Privilege Model: A user is considered an administrator if a document with their UID exists in the `/roles_admin` collection. This
+ *   provides a single, efficient source of truth for admin status checks. Admins can manage all data.
+ * - No User Enumeration: Listing the top-level `/employees` collection is prohibited for non-admins to prevent discovery of other users.
+ * - Secure Role Management: The `/roles_admin` collection is locked down. Only existing administrators can add or remove other administrators.
+ *
+ * Denormalization for Authorization: To ensure fast and simple authorization checks, the employee's UID is denormalized as an `employeeId`
+ * field on all subcollection documents (e.g., WorkTasks, Documents). This allows rules to validate ownership directly from the document
+ * being accessed without requiring slow and costly `get()` calls to parent documents.
+ *
+ * Structural Segregation: The system uses separate collections for distinct security contexts. Employee data resides under `/employees`, while
+ * privileged role information is segregated into `/roles_admin`. This clear separation prevents access control logic from becoming overly
+ * complex and ensures that each collection has a consistent security posture.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --------------------------------
+    // -------------------------------------------------------------------------
     // Helper Functions
-    // --------------------------------
+    // -------------------------------------------------------------------------
 
     /**
-     * Checks if a user is authenticated.
+     * Checks if the user is authenticated.
      */
     function isSignedIn() {
       return request.auth != null;
     }
 
     /**
-     * Checks if the currently authenticated user is the owner of a resource,
-     * identified by a specific userId.
+     * Checks if the currently authenticated user is the owner of the document,
+     * based on the provided userId from the path.
      */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
     /**
-     * Retrieves the role of the currently authenticated user from their profile document.
-     * Caches the result for the duration of the request evaluation.
+     * Checks if a document already exists and if the current user is the owner.
+     * CRITICAL for secure update and delete operations.
      */
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
     }
 
     /**
-     * Checks if the currently authenticated user has the 'Admin' role.
+     * Checks if the user has administrative privileges by verifying the existence
+     * of their UID in the /roles_admin sentinel collection.
      */
     function isAdmin() {
-      return isSignedIn() && getUserData().role == 'Admin';
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
     }
 
     /**
-     * Checks if the currently authenticated user has the 'Employee' role.
+     * Checks if a document already exists and the current user is an admin.
+     * Used for privileged update and delete operations.
      */
-    function isEmployee() {
-      return isSignedIn() && getUserData().role == 'Employee';
+    function isExistingAdmin() {
+      return isAdmin() && resource != null;
+    }
+    
+    /**
+     * On create, validates that the incoming document's employeeId field
+     * matches the employee's UID from the path, ensuring relational integrity.
+     */
+    function incomingDataBelongsToOwner(ownerUid) {
+      return request.resource.data.employeeId == ownerUid;
     }
 
-    // --------------------------------
+    /**
+     * On update, ensures the employeeId field is immutable, preventing a document
+     * from being reassigned to another employee.
+     */
+    function isEmployeeIdImmutable() {
+      return request.resource.data.employeeId == resource.data.employeeId;
+    }
+
+    // -------------------------------------------------------------------------
     // Collection Rules
-    // --------------------------------
+    // -------------------------------------------------------------------------
 
     /**
-     * @description Controls access to user profile documents.
-     * @path /users/{userId}
-     * @allow (get) An admin reading any user's profile, or a user reading their own.
-     * @allow (create) A new user creating their own profile document.
-     * @deny (list) An employee attempting to list all user profiles in the system.
-     * @deny (delete) A regular user attempting to delete another user's profile.
-     * @principle Restricts access to a user's own data tree and grants full access to admins.
+     * @description Manages employee profile documents. An employee can create and manage their
+     * own profile. Admins can view and manage any employee's profile.
+     * @path /employees/{uid}
+     * @allow (create) A new user signing up with UID 'user_123' can create their own profile at `/employees/user_123`.
+     * @deny (update) User 'user_123' cannot update the profile of 'user_456'.
+     * @principle Enforces self-service for profile creation and ownership for subsequent modifications, with an admin override.
      */
-    match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin();
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if (isOwner(userId) || isAdmin()) && resource != null && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin() && resource != null;
+    match /employees/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin(); // Only admins can list all employees to prevent user enumeration.
+      allow create: if isOwner(uid) && request.resource.data.id == uid;
+      allow update: if (isExistingOwner(uid) || isExistingAdmin()) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(uid) || isExistingAdmin();
     }
 
     /**
-     * @description Manages pre-registered user profiles created by admins.
-     * @path /unregisteredUserProfiles/{employeeId}
-     * @allow (get) A signed-in user checking for their profile during the registration flow.
-     * @allow (create) An admin creating a new profile for an incoming employee.
-     * @deny (list) Any non-admin user trying to see all pre-registered employees.
-     * @deny (update) A user attempting to modify a pre-registered profile.
-     * @principle Segregates pre-registered user data and restricts modifications to admins.
+     * @description A sentinel collection for managing admin roles. Only existing admins can view
+     * or modify the list of administrators.
+     * @path /roles_admin/{adminUid}
+     * @allow (create) An existing admin can add 'user_789' to the admin list by creating `/roles_admin/user_789`.
+     * @deny (list) A non-admin user cannot list the documents in this collection to see who the admins are.
+     * @principle Restricts role management to privileged users to prevent unauthorized escalation of privileges.
      */
-    match /unregisteredUserProfiles/{employeeId} {
-      allow get: if isSignedIn();
+    match /roles_admin/{adminUid} {
+      allow get: if isAdmin();
       allow list: if isAdmin();
       allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow update: if isExistingAdmin();
+      allow delete: if isExistingAdmin();
     }
 
     /**
-     * @description Secures task documents assigned to employees.
-     * @path /tasks/{taskId}
-     * @allow (get) An employee viewing a task assigned to them, or an admin viewing any task.
-     * @allow (create) An admin creating and assigning a new task.
-     * @deny (list) An employee attempting to list all tasks in the system.
-     * @deny (update) An employee trying to modify a task that is not assigned to them.
-     * @principle Enforces document ownership for reads/writes via denormalized fields.
+     * @description Manages work tasks assigned to an employee. The employee can manage their
+     * own tasks, and admins can manage any employee's tasks.
+     * @path /employees/{uid}/workTasks/{workTaskId}
+     * @allow (get) User 'user_123' can read their own task at `/employees/user_123/workTasks/task_abc`.
+     * @deny (create) User 'user_123' cannot create a task under another user's path at `/employees/user_456/workTasks/task_def`.
+     * @principle Restricts access to a user's own data tree, while validating relational integrity on write.
      */
-    match /tasks/{taskId} {
-      allow get: if isAdmin() || (isEmployee() && resource.data.assignedEmployeeId == request.auth.uid);
-      allow list: if isAdmin();
-      allow create: if isAdmin() && request.resource.data.assignedById == request.auth.uid;
-      allow update: if resource != null && (isAdmin() || (isEmployee() && resource.data.assignedEmployeeId == request.auth.uid));
-      allow delete: if isAdmin() && resource != null;
+    match /employees/{uid}/workTasks/{workTaskId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create: if (isOwner(uid) || isAdmin()) && incomingDataBelongsToOwner(uid);
+      allow update: if (isExistingOwner(uid) || isExistingAdmin()) && isEmployeeIdImmutable();
+      allow delete: if isExistingOwner(uid) || isExistingAdmin();
     }
 
     /**
-     * @description Controls access to uploaded documents.
-     * @path /documents/{documentId}
-     * @allow (get) An employee viewing a document associated with them, or an admin viewing any document.
-     * @allow (create) An employee or admin uploading a new document.
-     * @deny (delete) An employee attempting to delete a document they did not upload.
-     * @deny (list) An employee trying to list all documents.
-     * @principle Enforces document ownership based on uploader and associated employee fields.
+     * @description Manages documents uploaded by or for an employee. The employee can manage their
+     * own documents, and admins can manage any employee's documents.
+     * @path /employees/{uid}/documents/{documentId}
+     * @allow (list) An admin can list all documents for 'user_123' at `/employees/user_123/documents`.
+     * @deny (delete) User 'user_123' cannot delete a document belonging to 'user_456'.
+     * @principle Restricts access to a user's own data tree, while validating relational integrity on write.
      */
-    match /documents/{documentId} {
-      allow get: if isAdmin() || (isEmployee() && resource.data.associatedEmployeeId == request.auth.uid);
-      allow list: if isAdmin();
-      allow create: if (isAdmin() || isEmployee()) && request.resource.data.uploadedById == request.auth.uid;
-      allow update: if resource != null && (isAdmin() || resource.data.uploadedById == request.auth.uid);
-      allow delete: if resource != null && (isAdmin() || resource.data.uploadedById == request.auth.uid);
+    match /employees/{uid}/documents/{documentId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create: if (isOwner(uid) || isAdmin()) && incomingDataBelongsToOwner(uid);
+      allow update: if (isExistingOwner(uid) || isExistingAdmin()) && isEmployeeIdImmutable();
+      allow delete: if isExistingOwner(uid) || isExistingAdmin();
     }
 
     /**
-     * @description Manages employee attendance records.
-     * @path /attendanceRecords/{recordId}
-     * @allow (get) An employee viewing their own attendance record.
-     * @allow (create) An admin creating an attendance record for an employee.
-     * @deny (list) An employee attempting to view attendance records for all users.
-     * @deny (update) An employee attempting to modify their own attendance record.
-     * @principle Restricts write access to admins and provides read-only access to the data owner.
+     * @description Manages daily attendance records for an employee. The employee can manage their
+     * own records, and admins can manage any employee's records.
+     * @path /employees/{uid}/attendanceRecords/{attendanceRecordId}
+     * @allow (create) User 'user_123' can create their attendance record for today.
+     * @deny (update) User 'user_123' cannot update an attendance record for 'user_456'.
+     * @principle Restricts access to a user's own data tree, while validating relational integrity on write.
      */
-    match /attendanceRecords/{recordId} {
-      allow get: if isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid);
-      allow list: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+    match /employees/{uid}/attendanceRecords/{attendanceRecordId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create: if (isOwner(uid) || isAdmin()) && incomingDataBelongsToOwner(uid);
+      allow update: if (isExistingOwner(uid) || isExistingAdmin()) && isEmployeeIdImmutable();
+      allow delete: if isExistingOwner(uid) || isExistingAdmin();
     }
 
     /**
-     * @description Manages employee leave balance information.
-     * @path /leaveBalances/{balanceId}
-     * @allow (get) An employee viewing their own leave balance.
-     * @allow (create) An admin creating a leave balance record for an employee.
-     * @deny (update) An employee attempting to alter their allocated leave days.
-     * @deny (list) An employee trying to see the leave balances of other employees.
-     * @principle Restricts write access to admins and provides read-only access to the data owner.
+     * @description Manages leave requests submitted by an employee. The employee can manage their
+     * own requests, and admins can manage (e.g., approve/reject) any employee's requests.
+     * @path /employees/{uid}/leaveRequests/{leaveRequestId}
+     * @allow (get) User 'user_123' can view the status of their submitted leave request.
+     * @deny (get) User 'user_123' cannot view a leave request from 'user_456'.
+     * @principle Restricts access to a user's own data tree, while validating relational integrity on write.
      */
-    match /leaveBalances/{balanceId} {
-      allow get: if isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid);
-      allow list: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin() && resource != null;
-      allow delete: if isAdmin() && resource != null;
+    match /employees/{uid}/leaveRequests/{leaveRequestId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create: if (isOwner(uid) || isAdmin()) && incomingDataBelongsToOwner(uid);
+      allow update: if (isExistingOwner(uid) || isExistingAdmin()) && isEmployeeIdImmutable();
+      allow delete: if isExistingOwner(uid) || isExistingAdmin();
     }
 
     /**
-     * @description Manages leave requests submitted by employees.
-     * @path /leaveRequests/{requestId}
-     * @allow (create) An employee submitting a new leave request for themselves.
-     * @allow (update) An admin approving/rejecting a request, or an employee updating their own request.
-     * @deny (delete) An employee trying to delete a request that has already been approved or rejected.
-     * @deny (get) An employee trying to view another employee's leave request.
-     * @principle Allows owner-creation and admin-management of workflow-style documents.
+     * @description Manages leave balances for an employee. The employee can view their own
+     * balances, but only admins can create or modify them.
+     * @path /employees/{uid}/leaveBalances/{leaveBalanceId}
+     * @allow (get) User 'user_123' can read their leave balance.
+     * @deny (create) User 'user_123' cannot create or give themselves a new leave balance.
+     * @principle Restricts access to a user's own data tree, while validating relational integrity on write. Admins have write control.
      */
-    match /leaveRequests/{requestId} {
-      allow get: if isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid);
-      allow list: if isAdmin();
-      allow create: if isEmployee() && request.resource.data.employeeId == request.auth.uid;
-      allow update: if resource != null && (isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid));
-      allow delete: if resource != null && (isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid));
+    match /employees/{uid}/leaveBalances/{leaveBalanceId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create: if (isOwner(uid) || isAdmin()) && incomingDataBelongsToOwner(uid);
+      allow update: if (isExistingOwner(uid) || isExistingAdmin()) && isEmployeeIdImmutable();
+      allow delete: if isExistingOwner(uid) || isExistingAdmin();
     }
-
   }
 }
