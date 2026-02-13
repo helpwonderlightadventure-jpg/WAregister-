@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +31,15 @@ export function UserNav() {
     return doc(firestore, "employees", user.uid);
   }, [firestore, user]);
 
-  const { data: userData } = useDoc<User>(userDocRef);
+  const { data: userData, isLoading: isUserDataLoading } = useDoc<User>(userDocRef);
+
+  useEffect(() => {
+    // Redirect if not loading and user is not authenticated.
+    // This is a safeguard, though layouts should also handle this.
+    if (!isUserLoading && !user) {
+      router.push("/login");
+    }
+  }, [isUserLoading, user, router]);
 
   const handleLogout = () => {
     signOut(auth).then(() => {
@@ -44,13 +51,10 @@ export function UserNav() {
     (img) => img.id === userData?.avatar
   )?.imageUrl;
 
-  if (isUserLoading) {
+  if (isUserLoading || isUserDataLoading || !user || !userData) {
+    // Display nothing or a skeleton while loading or if data is missing.
+    // This avoids rendering the component with incomplete data and prevents the redirect-in-render error.
     return null;
-  }
-  
-  if (!user || !userData) {
-     if(!isUserLoading) router.push('/login');
-     return null;
   }
 
   return (
