@@ -77,10 +77,16 @@ export default function AdminLoginPage() {
       await initiateEmailSignIn(auth, values.email, values.password);
     } catch (error: any) {
        setIsLoading(false);
+       let description = "An unexpected error occurred. Please try again.";
+       if (error.code === 'auth/invalid-credential') {
+           description = "Invalid email or password. Please check your credentials and try again.";
+       } else {
+           description = error.message || description;
+       }
        toast({
         variant: "destructive",
         title: "Login Failed",
-        description: error.message || "Invalid email or password.",
+        description: description,
       });
     }
   }
