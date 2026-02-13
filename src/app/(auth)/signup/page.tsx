@@ -47,7 +47,7 @@ export default function SignupPage() {
     setIsLoading(true);
     // Mock signup
     setTimeout(() => {
-      const existingUser = users.find(u => u.employeeId === values.employeeId || u.email === values.email);
+      const existingUser = true;
 
       if (existingUser) {
         toast({
