@@ -22,7 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { users } from "@/lib/data";
 
 const formSchema = z.object({
-  email: z.string().email({ message: "Invalid email address." }),
+  employeeId: z.string().min(1, { message: "Employee ID is required." }),
   password: z.string().min(1, { message: "Password is required." }),
 });
 
@@ -34,7 +34,7 @@ export default function LoginPage() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      email: "",
+      employeeId: "",
       password: "",
     },
   });
@@ -43,7 +43,7 @@ export default function LoginPage() {
     setIsLoading(true);
     // Mock authentication
     setTimeout(() => {
-      const user = users.find((u) => u.email === values.email);
+      const user = users.find((u) => u.employeeId === values.employeeId);
 
       if (user) {
         // In a real app, you'd also verify the password
@@ -61,7 +61,7 @@ export default function LoginPage() {
         toast({
           variant: "destructive",
           title: "Login Failed",
-          description: "Invalid email or password.",
+          description: "Invalid Employee ID or password.",
         });
         setIsLoading(false);
       }
@@ -78,12 +78,12 @@ export default function LoginPage() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField
               control={form.control}
-              name="email"
+              name="employeeId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>Employee ID</FormLabel>
                   <FormControl>
-                    <Input placeholder="name@example.com" {...field} />
+                    <Input placeholder="EMP001" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
