@@ -4,29 +4,36 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import type { User } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
+import { useFirebase } from "@/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import type { User } from "@/lib/types";
 
 export default function Home() {
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
+  const { user, isUserLoading, firestore } = useFirebase();
 
   useEffect(() => {
-    const userString = localStorage.getItem("user");
-    if (userString) {
-      const user: User = JSON.parse(userString);
-      if (user.role === "admin") {
-        router.replace("/admin");
-      } else {
-        router.replace("/employee");
-      }
-    } else {
-      setLoading(false);
+    if (!isUserLoading && user) {
+      const userDocRef = doc(firestore, "employees", user.uid);
+      getDoc(userDocRef).then((docSnap) => {
+        if (docSnap.exists()) {
+          const userData = docSnap.data() as User;
+          if (userData.role === "admin") {
+            router.replace("/admin");
+          } else {
+            router.replace("/employee");
+          }
+        } else {
+          // Handle case where user exists in Auth but not in Firestore
+          router.replace("/login");
+        }
+      });
     }
-  }, [router]);
+  }, [user, isUserLoading, router, firestore]);
 
-  if (loading) {
+  if (isUserLoading || user) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">

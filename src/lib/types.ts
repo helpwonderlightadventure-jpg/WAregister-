@@ -7,6 +7,7 @@ export type User = {
   contact: string;
   avatar: string;
   role: 'admin' | 'employee';
+  uid?: string;
 };
 
 export type TaskStatus = 'Pending' | 'In Progress' | 'Completed' | 'Late';

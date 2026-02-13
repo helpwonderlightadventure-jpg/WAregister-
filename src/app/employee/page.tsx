@@ -22,9 +22,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User, Task, Leave, TaskStatus } from "@/lib/types";
-import { tasks as allTasks, getLeaveDetails } from "@/lib/data";
+import { getLeaveDetails } from "@/lib/data";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Briefcase, Calendar, Mail, Phone } from "lucide-react";
+import { useCollection, useDoc, useFirebase } from "@/firebase";
+import { collection, doc, query, where } from "firebase/firestore";
+import { useMemoFirebase } from "@/firebase/provider";
+
 
 const statusColors: Record<TaskStatus, string> = {
   Completed: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400 border-green-300 dark:border-green-600",
@@ -34,55 +38,55 @@ const statusColors: Record<TaskStatus, string> = {
 };
 
 export default function EmployeeDashboard() {
-  const [user, setUser] = useState<User | null>(null);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const { user, firestore, isUserLoading } = useFirebase();
   const [leave, setLeave] = useState<Leave | null>(null);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
 
+  const userDocRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(firestore, "employees", user.uid);
+  }, [firestore, user]);
+  const { data: userData, isLoading: isUserDocLoading } = useDoc<User>(userDocRef);
+
+  const tasksQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(firestore, "employees", user.uid, "workTasks"));
+  }, [firestore, user]);
+  const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksQuery);
+  
   useEffect(() => {
-    const userString = localStorage.getItem("user");
-    if (userString) {
-      const parsedUser: User = JSON.parse(userString);
-      if (parsedUser.role !== 'employee') {
-        router.push('/login');
-        return;
-      }
-      setUser(parsedUser);
-      setTasks(allTasks.filter((task) => task.employeeId === parsedUser.id));
-      setLeave(getLeaveDetails(parsedUser.id));
-      setLoading(false);
-    } else {
-      router.push("/login");
+    if (user) {
+      setLeave(getLeaveDetails(user.uid));
     }
-  }, [router]);
+  }, [user]);
 
-  const userAvatar = PlaceHolderImages.find(p => p.id === user?.avatar)?.imageUrl;
+  const userAvatar = PlaceHolderImages.find(p => p.id === userData?.avatar)?.imageUrl;
 
-  if (loading || !user) {
+  const loading = isUserLoading || isUserDocLoading || areTasksLoading;
+
+  if (loading || !userData) {
     return <DashboardSkeleton />;
   }
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold font-headline">Welcome, {user.fullName.split(' ')[0]}</h1>
+      <h1 className="text-3xl font-bold font-headline">Welcome, {userData.fullName.split(' ')[0]}</h1>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-1 space-y-6">
           <Card>
             <CardHeader className="items-center text-center">
               <Avatar className="h-24 w-24 mb-4">
-                <AvatarImage src={userAvatar} alt={user.fullName} />
+                <AvatarImage src={userAvatar} alt={userData.fullName} />
                 <AvatarFallback className="text-3xl">
-                  {user.fullName.split(" ").map((n) => n[0]).join("")}
+                  {userData.fullName.split(" ").map((n) => n[0]).join("")}
                 </AvatarFallback>
               </Avatar>
-              <CardTitle className="text-2xl">{user.fullName}</CardTitle>
-              <CardDescription>{user.jobTitle}</CardDescription>
+              <CardTitle className="text-2xl">{userData.fullName}</CardTitle>
+              <CardDescription>{userData.jobTitle}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-                <div className="flex items-center gap-3"><Mail className="w-4 h-4 text-muted-foreground"/><span>{user.email}</span></div>
-                <div className="flex items-center gap-3"><Phone className="w-4 h-4 text-muted-foreground"/><span>{user.contact}</span></div>
-                <div className="flex items-center gap-3"><Briefcase className="w-4 h-4 text-muted-foreground"/><span>Employee ID: {user.employeeId}</span></div>
+                <div className="flex items-center gap-3"><Mail className="w-4 h-4 text-muted-foreground"/><span>{userData.email}</span></div>
+                <div className="flex items-center gap-3"><Phone className="w-4 h-4 text-muted-foreground"/><span>{userData.contact}</span></div>
+                <div className="flex items-center gap-3"><Briefcase className="w-4 h-4 text-muted-foreground"/><span>Employee ID: {userData.employeeId}</span></div>
             </CardContent>
           </Card>
           
@@ -125,7 +129,7 @@ export default function EmployeeDashboard() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {tasks.length > 0 ? (
+                  {tasks && tasks.length > 0 ? (
                     tasks.map((task) => (
                       <TableRow key={task.id}>
                         <TableCell className="font-medium">

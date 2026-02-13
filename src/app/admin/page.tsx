@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Card,
   CardContent,
@@ -14,9 +16,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { users, tasks } from "@/lib/data";
+import type { Task, User } from "@/lib/types";
 import { Building, CheckCircle, Clock, Users } from "lucide-react";
 import type { TaskStatus } from "@/lib/types";
+import { useCollection, useFirebase } from "@/firebase";
+import { collection, collectionGroup, query } from "firebase/firestore";
+import { useMemoFirebase } from "@/firebase/provider";
 
 const statusColors: Record<TaskStatus, string> = {
   Completed: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400 border-green-300 dark:border-green-600",
@@ -26,13 +31,21 @@ const statusColors: Record<TaskStatus, string> = {
 };
 
 export default function AdminDashboard() {
-  const employeeCount = users.filter((u) => u.role === "employee").length;
-  const completedTasks = tasks.filter((t) => t.status === "Completed").length;
-  const pendingTasks = tasks.filter((t) => t.status === "Pending" || t.status === "In Progress").length;
+  const { firestore } = useFirebase();
   
-  const recentTasks = [...tasks]
-    .sort((a, b) => new Date(b.deadline).getTime() - new Date(a.deadline).getTime())
-    .slice(0, 5);
+  const employeesQuery = useMemoFirebase(() => query(collection(firestore, "employees")), [firestore]);
+  const { data: employees } = useCollection<User>(employeesQuery);
+
+  const tasksQuery = useMemoFirebase(() => query(collectionGroup(firestore, "workTasks")), [firestore]);
+  const { data: tasks } = useCollection<Task>(tasksQuery);
+
+  const employeeCount = employees?.length || 0;
+  const completedTasks = tasks?.filter((t) => t.status === "Completed").length || 0;
+  const pendingTasks = tasks?.filter((t) => t.status === "Pending" || t.status === "In Progress").length || 0;
+  
+  const recentTasks = tasks
+    ?.sort((a, b) => new Date(b.deadline).getTime() - new Date(a.deadline).getTime())
+    .slice(0, 5) || [];
     
   return (
     <div className="space-y-6">
@@ -99,7 +112,7 @@ export default function AdminDashboard() {
             </TableHeader>
             <TableBody>
               {recentTasks.map((task) => {
-                const employee = users.find(u => u.id === task.employeeId);
+                const employee = employees?.find(u => u.id === task.employeeId);
                 return (
                   <TableRow key={task.id}>
                     <TableCell className="font-medium">{task.title}</TableCell>

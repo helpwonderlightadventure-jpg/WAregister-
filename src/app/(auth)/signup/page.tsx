@@ -6,6 +6,15 @@ import * as z from "zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from "@/firebase";
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  doc,
+} from "firebase/firestore";
+import { createUserWithEmailAndPassword } from "firebase/auth";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +28,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { users } from "@/lib/data";
 
 const formSchema = z.object({
   employeeId: z.string().min(1, { message: "Employee ID is required." }),
@@ -32,6 +40,7 @@ export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const { firestore, auth } = useFirebase();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -43,28 +52,58 @@ export default function SignupPage() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    // Mock signup failure
-    setTimeout(() => {
-      const existingUser = true;
+    try {
+      const employeesRef = collection(firestore, "employees");
+      const q = query(employeesRef, where("employeeId", "==", values.employeeId));
+      const querySnapshot = await getDocs(q);
 
-      if (existingUser) {
-        toast({
-          variant: "destructive",
-          title: "Signup Failed",
-          description: "An account with this Employee ID or Email already exists.",
-        });
-        setIsLoading(false);
-      } else {
-        // In a real app, you would save the new user to the database
-        toast({
-          title: "Signup Successful",
-          description: "Your account has been created. Please log in.",
-        });
-        router.push("/login");
+      if (querySnapshot.empty) {
+        throw new Error("Invalid Employee ID. Please contact your administrator.");
       }
-    }, 1000);
+
+      const employeeDoc = querySnapshot.docs[0];
+      if (employeeDoc.data().uid) {
+         throw new Error("This Employee ID is already associated with an account.");
+      }
+
+      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+      const user = userCredential.user;
+
+      const employeeDocRef = doc(firestore, "employees", employeeDoc.id);
+
+      const updatedData = {
+          uid: user.uid,
+          id: user.uid, // Also updating the 'id' field to match uid
+          email: values.email,
+          fullName: values.fullName,
+      };
+
+      await setDocumentNonBlocking(employeeDocRef, updatedData, { merge: true });
+
+      toast({
+        title: "Signup Successful",
+        description: "Your account has been created. Please log in.",
+      });
+      router.push("/login");
+
+    } catch (error: any) {
+      let errorMessage = "An unexpected error occurred.";
+      if (error.code === 'auth/email-already-in-use') {
+          errorMessage = "This email address is already in use by another account.";
+      } else if (error.message) {
+          errorMessage = error.message;
+      }
+      
+      toast({
+        variant: "destructive",
+        title: "Signup Failed",
+        description: errorMessage,
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (

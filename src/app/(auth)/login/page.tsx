@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useFirebase, initiateEmailSignIn } from "@/firebase";
+import { doc, getDoc, getFirestore } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -19,10 +21,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { users } from "@/lib/data";
+import type { User } from "@/lib/types";
 
 const formSchema = z.object({
-  employeeId: z.string().min(1, { message: "Employee ID is required." }),
+  email: z.string().email({ message: "Please enter a valid email." }),
   password: z.string().min(1, { message: "Password is required." }),
 });
 
@@ -30,26 +32,67 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const { auth, user, isUserLoading } = useFirebase();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      employeeId: "",
+      email: "",
       password: "",
     },
   });
 
+  useEffect(() => {
+    if (!isUserLoading && user) {
+      const db = getFirestore();
+      const userDocRef = doc(db, "employees", user.uid);
+      getDoc(userDocRef).then((docSnap) => {
+        if (docSnap.exists()) {
+          const userData = docSnap.data() as User;
+          if (userData.role === "admin") {
+            router.replace("/admin");
+          } else {
+            router.replace("/employee");
+          }
+        } else {
+           toast({
+            variant: "destructive",
+            title: "Error",
+            description: "User data not found.",
+          });
+        }
+      });
+    }
+  }, [user, isUserLoading, router, toast]);
+
   function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    // Mock authentication failure
-    setTimeout(() => {
-      toast({
-        variant: "destructive",
-        title: "Login Failed",
-        description: "Invalid Employee ID or password.",
-      });
-      setIsLoading(false);
-    }, 1000);
+    initiateEmailSignIn(auth, values.email, values.password);
+    // The useEffect will handle the redirect on successful login.
+    // We can add a listener for sign-in failures here.
+    auth.onAuthStateChanged((user) => {
+      if (!user) {
+        setTimeout(() => {
+            setIsLoading(false);
+            toast({
+                variant: "destructive",
+                title: "Login Failed",
+                description: "Invalid email or password.",
+            });
+        }, 1000);
+      }
+    });
+  }
+
+  if (isUserLoading || (!isUserLoading && user)) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-muted-foreground">Loading your workspace...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -62,12 +105,12 @@ export default function LoginPage() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField
               control={form.control}
-              name="employeeId"
+              name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Employee ID</FormLabel>
+                  <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="EMP001" {...field} />
+                    <Input placeholder="name@example.com" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

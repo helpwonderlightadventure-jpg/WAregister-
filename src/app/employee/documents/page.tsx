@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   Card,
   CardContent,
@@ -20,29 +19,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { Download, File, Upload } from "lucide-react";
 import type { User, Document } from "@/lib/types";
-import { documents as allDocuments } from "@/lib/data";
+import { useCollection, useFirebase } from "@/firebase";
+import { collection, query } from "firebase/firestore";
+import { useMemoFirebase } from "@/firebase/provider";
+
 
 export default function EmployeeDocuments() {
-  const [user, setUser] = useState<User | null>(null);
-  const [documents, setDocuments] = useState<Document[]>([]);
-  const router = useRouter();
+  const { user, firestore } = useFirebase();
 
-  useEffect(() => {
-    const userString = localStorage.getItem("user");
-    if (userString) {
-      const parsedUser: User = JSON.parse(userString);
-       if (parsedUser.role !== 'employee') {
-        router.push('/login');
-        return;
-      }
-      setUser(parsedUser);
-      setDocuments(
-        allDocuments.filter((doc) => doc.employeeId === parsedUser.id)
-      );
-    } else {
-      router.push("/login");
-    }
-  }, [router]);
+  const documentsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(firestore, "employees", user.uid, "documents"));
+  }, [firestore, user]);
+  
+  const { data: documents, isLoading } = useCollection<Document>(documentsQuery);
 
   return (
     <div className="space-y-6">
@@ -69,13 +59,19 @@ export default function EmployeeDocuments() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {documents.length > 0 ? (
+              {isLoading ? (
+                 <TableRow>
+                  <TableCell colSpan={3} className="text-center h-24">
+                    Loading documents...
+                  </TableCell>
+                </TableRow>
+              ) : documents && documents.length > 0 ? (
                 documents.map((doc) => (
                   <TableRow key={doc.id}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <File className="h-4 w-4 text-muted-foreground" />
-                        <span>{doc.name}</span>
+                        <span>{doc.fileName}</span>
                       </div>
                     </TableCell>
                     <TableCell>{doc.uploadDate}</TableCell>

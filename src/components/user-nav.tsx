@@ -17,31 +17,40 @@ import {
 import type { User } from "@/lib/types";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { LogOut, User as UserIcon } from "lucide-react";
+import { useFirebase } from "@/firebase";
+import { signOut } from "firebase/auth";
+import { useDoc } from "@/firebase/firestore/use-doc";
+import { doc } from "firebase/firestore";
+import { useMemoFirebase } from "@/firebase/provider";
 
 export function UserNav() {
-  const [user, setUser] = useState<User | null>(null);
   const router = useRouter();
+  const { user, auth, firestore, isUserLoading } = useFirebase();
 
-  useEffect(() => {
-    const userString = localStorage.getItem("user");
-    if (userString) {
-      setUser(JSON.parse(userString));
-    } else {
-      router.push("/login");
-    }
-  }, [router]);
+  const userDocRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(firestore, "employees", user.uid);
+  }, [firestore, user]);
+
+  const { data: userData } = useDoc<User>(userDocRef);
 
   const handleLogout = () => {
-    localStorage.removeItem("user");
-    router.push("/login");
+    signOut(auth).then(() => {
+      router.push("/login");
+    });
   };
-
+  
   const userAvatar = PlaceHolderImages.find(
-    (img) => img.id === user?.avatar
+    (img) => img.id === userData?.avatar
   )?.imageUrl;
 
-  if (!user) {
+  if (isUserLoading) {
     return null;
+  }
+  
+  if (!user || !userData) {
+     if(!isUserLoading) router.push('/login');
+     return null;
   }
 
   return (
@@ -49,9 +58,9 @@ export function UserNav() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-9 w-9 rounded-full">
           <Avatar className="h-9 w-9">
-            <AvatarImage src={userAvatar} alt={user.fullName} />
+            <AvatarImage src={userAvatar} alt={userData.fullName} />
             <AvatarFallback>
-              {user.fullName
+              {userData.fullName
                 .split(" ")
                 .map((n) => n[0])
                 .join("")}
@@ -62,15 +71,15 @@ export function UserNav() {
       <DropdownMenuContent className="w-56" align="end" forceMount>
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">{user.fullName}</p>
+            <p className="text-sm font-medium leading-none">{userData.fullName}</p>
             <p className="text-xs leading-none text-muted-foreground">
-              {user.email}
+              {userData.email}
             </p>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => router.push(user.role === 'admin' ? '/admin/employees/' + user.id : '/employee')}>
+          <DropdownMenuItem onClick={() => router.push(userData.role === 'admin' ? '/admin' : '/employee')}>
             <UserIcon />
             Profile
           </DropdownMenuItem>
