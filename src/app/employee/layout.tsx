@@ -17,6 +17,7 @@ import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
 import { useUser } from "@/firebase";
 import { useEffect } from "react";
+import Link from "next/link";
 
 const navItems = [
   { href: "/employee", icon: LayoutDashboard, label: "Dashboard" },
@@ -61,7 +62,6 @@ export default function EmployeeLayout({
             {navItems.map((item) => (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
-                  href={item.href}
                   asChild
                   isActive={
                     item.href === "/employee"
@@ -70,8 +70,10 @@ export default function EmployeeLayout({
                   }
                   tooltip={{ children: item.label }}
                 >
-                  <item.icon />
-                  <span>{item.label}</span>
+                  <Link href={item.href}>
+                    <item.icon />
+                    <span>{item.label}</span>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}
