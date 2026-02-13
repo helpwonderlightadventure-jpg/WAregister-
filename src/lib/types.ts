@@ -1,5 +1,6 @@
 export type User = {
   id: string;
+  uid: string;
   employeeId: string;
   fullName: string;
   email: string;
@@ -7,7 +8,9 @@ export type User = {
   contact: string;
   avatar: string;
   role: 'admin' | 'employee';
-  uid?: string;
+  hireDate: string;
+  dateCreated: string;
+  lastUpdated: string;
 };
 
 export type TaskStatus = 'Pending' | 'In Progress' | 'Completed' | 'Late';

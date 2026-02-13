@@ -50,13 +50,13 @@ export default function SignupPage() {
 
       const userDocRef = doc(firestore, "employees", user.uid);
       
-      const emailPrefix = values.email.split('@')[0].replace(/[\._-]/g, ' ');
+      const emailPrefix = values.email.split('@')[0].replace(/[._-]/g, ' ');
 
-      const newUserData: Omit<User, 'id'> & { id: string; uid: string; hireDate: string; dateCreated: string; lastUpdated: string; } = {
+      const newUserData: User = {
           uid: user.uid,
           id: user.uid,
           employeeId: user.uid, // Using UID as a default unique employee ID
-          fullName: emailPrefix, 
+          fullName: emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1), 
           email: values.email,
           role: 'employee',
           jobTitle: 'New Employee',

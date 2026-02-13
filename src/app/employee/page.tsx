@@ -26,7 +26,7 @@ import type { User, Task, Leave, TaskStatus } from "@/lib/types";
 import { getLeaveDetails } from "@/lib/data";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Briefcase, Mail, Pen, Phone } from "lucide-react";
-import { useCollection, useDoc, useFirebase, updateDocumentNonBlocking } from "@/firebase";
+import { useCollection, useDoc, useFirebase, setDocumentNonBlocking } from "@/firebase";
 import { collection, doc, query } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { useMemoFirebase } from "@/firebase/provider";
@@ -66,7 +66,6 @@ const profileFormSchema = z.object({
   fullName: z.string().min(1, "Full name is required."),
   jobTitle: z.string().min(1, "Job title is required."),
   contact: z.string().optional(),
-  avatar: z.string().optional(),
 });
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
@@ -97,7 +96,6 @@ export default function EmployeeDashboard() {
       fullName: "",
       jobTitle: "",
       contact: "",
-      avatar: "",
     },
   });
 
@@ -107,12 +105,11 @@ export default function EmployeeDashboard() {
         fullName: userData.fullName,
         jobTitle: userData.jobTitle,
         contact: userData.contact || "",
-        avatar: userData.avatar,
       });
       setAvatarFile(null);
       setAvatarPreview(null);
     }
-  }, [userData, form]);
+  }, [userData, form, isEditDialogOpen]);
 
   useEffect(() => {
     if (user) {
@@ -121,19 +118,25 @@ export default function EmployeeDashboard() {
   }, [user]);
 
   async function onProfileSubmit(data: ProfileFormValues) {
-    if (!userDocRef || !user) return;
+    if (!userDocRef || !user || !userData) return;
     
     try {
-      let newAvatarUrl = userData?.avatar;
+      let newAvatarUrl = userData.avatar;
 
       if (avatarFile) {
         const storageRef = ref(storage, `avatars/${user.uid}`);
         await uploadBytes(storageRef, avatarFile);
         newAvatarUrl = await getDownloadURL(storageRef);
       }
+      
+      const finalData: User = {
+        ...userData,
+        ...data,
+        avatar: newAvatarUrl,
+        lastUpdated: new Date().toISOString(),
+      };
 
-      const updatedData = { ...data, avatar: newAvatarUrl };
-      await updateDocumentNonBlocking(userDocRef, updatedData);
+      await setDocumentNonBlocking(userDocRef, finalData, { merge: true });
       
       setIsEditDialogOpen(false);
       setAvatarFile(null);
