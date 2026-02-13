@@ -54,6 +54,13 @@ export default function SignupPage() {
       const emailPrefix = values.email.split('@')[0].replace(/[._-]/g, ' ');
 
       const userRole = values.email.toLowerCase() === 'wonderlightadventure@gmail.com' ? 'admin' : 'employee';
+      
+      // If the user is an admin, create a corresponding document in the 'roles_admin' collection.
+      // This is crucial for the security rules that check for admin privileges.
+      if (userRole === 'admin') {
+        const adminRoleRef = doc(firestore, "roles_admin", user.uid);
+        await setDocumentNonBlocking(adminRoleRef, { isAdmin: true }, { merge: false });
+      }
 
       const newUserData: User = {
           uid: user.uid,
