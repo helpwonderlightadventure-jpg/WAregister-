@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -24,10 +25,33 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { User, Task, Leave, TaskStatus } from "@/lib/types";
 import { getLeaveDetails } from "@/lib/data";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { Briefcase, Calendar, Mail, Phone } from "lucide-react";
-import { useCollection, useDoc, useFirebase } from "@/firebase";
-import { collection, doc, query, where } from "firebase/firestore";
+import { Briefcase, Mail, Pen, Phone } from "lucide-react";
+import { useCollection, useDoc, useFirebase, updateDocumentNonBlocking } from "@/firebase";
+import { collection, doc, query } from "firebase/firestore";
 import { useMemoFirebase } from "@/firebase/provider";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { useToast } from "@/hooks/use-toast";
 
 
 const statusColors: Record<TaskStatus, string> = {
@@ -37,9 +61,19 @@ const statusColors: Record<TaskStatus, string> = {
   Late: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-400 border-red-300 dark:border-red-600",
 };
 
+const profileFormSchema = z.object({
+  fullName: z.string().min(1, "Full name is required."),
+  jobTitle: z.string().min(1, "Job title is required."),
+  contact: z.string().optional(),
+});
+
+type ProfileFormValues = z.infer<typeof profileFormSchema>;
+
 export default function EmployeeDashboard() {
   const { user, firestore, isUserLoading } = useFirebase();
   const [leave, setLeave] = useState<Leave | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const { toast } = useToast();
 
   const userDocRef = useMemoFirebase(() => {
     if (!user) return null;
@@ -53,11 +87,40 @@ export default function EmployeeDashboard() {
   }, [firestore, user]);
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksQuery);
   
+  const form = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileFormSchema),
+    defaultValues: {
+      fullName: "",
+      jobTitle: "",
+      contact: "",
+    },
+  });
+
+  useEffect(() => {
+    if (userData) {
+      form.reset({
+        fullName: userData.fullName,
+        jobTitle: userData.jobTitle,
+        contact: userData.contact || "",
+      });
+    }
+  }, [userData, form]);
+
   useEffect(() => {
     if (user) {
       setLeave(getLeaveDetails(user.uid));
     }
   }, [user]);
+
+  async function onProfileSubmit(data: ProfileFormValues) {
+    if (!userDocRef) return;
+    await updateDocumentNonBlocking(userDocRef, data);
+    setIsEditDialogOpen(false);
+    toast({
+      title: "Profile Updated",
+      description: "Your profile information has been successfully saved.",
+    });
+  }
 
   const userAvatar = PlaceHolderImages.find(p => p.id === userData?.avatar)?.imageUrl;
 
@@ -72,7 +135,72 @@ export default function EmployeeDashboard() {
       <h1 className="text-3xl font-bold font-headline">Welcome, {userData.fullName.split(' ')[0]}</h1>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-1 space-y-6">
-          <Card>
+          <Card className="relative">
+            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                <DialogTrigger asChild>
+                    <Button variant="ghost" size="icon" className="absolute top-2 right-2 z-10">
+                        <Pen className="h-4 w-4" />
+                        <span className="sr-only">Edit Profile</span>
+                    </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle>Edit Profile</DialogTitle>
+                        <DialogDescription>
+                            Make changes to your profile here. Click save when you're done.
+                        </DialogDescription>
+                    </DialogHeader>
+                     <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onProfileSubmit)} className="space-y-4">
+                            <FormField
+                                control={form.control}
+                                name="fullName"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Full Name</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="Your full name" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="jobTitle"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Job Title</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="Your job title" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="contact"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Contact Number</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="Your contact number" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <DialogFooter>
+                                <Button type="submit" disabled={form.formState.isSubmitting}>
+                                    {form.formState.isSubmitting ? "Saving..." : "Save changes"}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                </DialogContent>
+            </Dialog>
+
             <CardHeader className="items-center text-center">
               <Avatar className="h-24 w-24 mb-4">
                 <AvatarImage src={userAvatar} alt={userData.fullName} />
@@ -212,3 +340,5 @@ function DashboardSkeleton() {
     </div>
   );
 }
+
+    
