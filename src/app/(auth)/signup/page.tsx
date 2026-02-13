@@ -45,7 +45,7 @@ export default function SignupPage() {
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    // Mock signup
+    // Mock signup failure
     setTimeout(() => {
       const existingUser = true;
 

@@ -41,30 +41,14 @@ export default function LoginPage() {
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    // Mock authentication
+    // Mock authentication failure
     setTimeout(() => {
-      const user = users.find((u) => u.employeeId === values.employeeId);
-
-      if (user) {
-        // In a real app, you'd also verify the password
-        localStorage.setItem("user", JSON.stringify(user));
-        toast({
-          title: "Login Successful",
-          description: `Welcome back, ${user.fullName}!`,
-        });
-        if (user.role === "admin") {
-          router.push("/admin");
-        } else {
-          router.push("/employee");
-        }
-      } else {
-        toast({
-          variant: "destructive",
-          title: "Login Failed",
-          description: "Invalid Employee ID or password.",
-        });
-        setIsLoading(false);
-      }
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: "Invalid Employee ID or password.",
+      });
+      setIsLoading(false);
     }, 1000);
   }
 
