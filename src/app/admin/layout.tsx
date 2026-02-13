@@ -22,6 +22,7 @@ import Link from "next/link";
 const navItems = [
   { href: "/admin", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/admin/employees", icon: Users, label: "Employees" },
+  { href: "/admin/tasks", icon: FolderKanban, label: "Tasks" },
 ];
 
 export default function AdminLayout({

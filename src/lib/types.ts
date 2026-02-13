@@ -26,10 +26,12 @@ export type Task = {
 
 export type Document = {
   id: string;
-  name: string;
+  fileName: string;
   uploadDate: string; // YYYY-MM-DD
-  url: string;
+  fileUrl: string;
   employeeId: string;
+  fileType: string;
+  description?: string;
 };
 
 export type Attendance = {
