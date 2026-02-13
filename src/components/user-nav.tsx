@@ -34,8 +34,7 @@ export function UserNav() {
   const { data: userData, isLoading: isUserDataLoading } = useDoc<User>(userDocRef);
 
   useEffect(() => {
-    // Redirect if not loading and user is not authenticated.
-    // This is a safeguard, though layouts should also handle this.
+    // This effect handles redirection if the user is not authenticated.
     if (!isUserLoading && !user) {
       router.push("/login");
     }
@@ -47,9 +46,10 @@ export function UserNav() {
     });
   };
   
-  const userAvatar = PlaceHolderImages.find(
-    (img) => img.id === userData?.avatar
-  )?.imageUrl;
+  const userAvatar =
+    userData?.avatar && userData.avatar.startsWith("http")
+      ? userData.avatar
+      : PlaceHolderImages.find((img) => img.id === userData?.avatar)?.imageUrl;
 
   if (isUserLoading || isUserDataLoading || !user || !userData) {
     // Display nothing or a skeleton while loading or if data is missing.
