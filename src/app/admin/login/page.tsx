@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useFirebase, initiateEmailSignIn } from "@/firebase";
-import { doc, getDoc, getFirestore } from "firebase/firestore";
+import { doc, getDoc, query, collection, where, getDocs } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +33,7 @@ export default function AdminLoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const { auth, user, isUserLoading } = useFirebase();
+  const { auth, user, isUserLoading, firestore } = useFirebase();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -45,8 +45,7 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     if (!isUserLoading && user) {
-      const db = getFirestore();
-      const userDocRef = doc(db, "employees", user.uid);
+      const userDocRef = doc(firestore, "employees", user.uid);
       getDoc(userDocRef).then((docSnap) => {
         if (docSnap.exists()) {
           const userData = docSnap.data() as User;
@@ -69,7 +68,7 @@ export default function AdminLoginPage() {
         }
       });
     }
-  }, [user, isUserLoading, router, toast, auth]);
+  }, [user, isUserLoading, router, toast, auth, firestore]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
@@ -78,8 +77,19 @@ export default function AdminLoginPage() {
     } catch (error: any) {
        setIsLoading(false);
        let description = "An unexpected error occurred. Please try again.";
+
        if (error.code === 'auth/invalid-credential') {
-           description = "Invalid email or password. Please check your credentials and try again.";
+           if (values.email.toLowerCase() === 'wonderlightadventure@gmail.com') {
+               const q = query(collection(firestore, "employees"), where("email", "==", values.email.toLowerCase()));
+               const querySnapshot = await getDocs(q);
+               if (querySnapshot.empty) {
+                   description = "Administrator account not found. Please use the main signup page to create the admin account first.";
+               } else {
+                   description = "Invalid password. Please check your credentials and try again.";
+               }
+           } else {
+                description = "Invalid email or password. Please check your credentials and try again.";
+           }
        } else {
            description = error.message || description;
        }

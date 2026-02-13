@@ -25,7 +25,7 @@ import { User } from "@/lib/types";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
-  password: z.string().min(6, { message: "Password must be at least 6 characters." }),
+  password: z.string().min(8, { message: "Password must be at least 8 characters." }),
 });
 
 export default function SignupPage() {
@@ -81,6 +81,8 @@ export default function SignupPage() {
       let errorMessage = "An unexpected error occurred during signup.";
       if (error.code === 'auth/email-already-in-use') {
           errorMessage = "This email address is already in use by another account.";
+      } else if (error.code === 'auth/weak-password') {
+          errorMessage = "The password is too weak. Please choose a stronger password.";
       } else if (error.message) {
           errorMessage = error.message;
       }
