@@ -52,6 +52,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 
 const statusColors: Record<TaskStatus, string> = {
@@ -65,6 +66,7 @@ const profileFormSchema = z.object({
   fullName: z.string().min(1, "Full name is required."),
   jobTitle: z.string().min(1, "Job title is required."),
   contact: z.string().optional(),
+  avatar: z.string().optional(),
 });
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
@@ -93,6 +95,7 @@ export default function EmployeeDashboard() {
       fullName: "",
       jobTitle: "",
       contact: "",
+      avatar: "",
     },
   });
 
@@ -102,6 +105,7 @@ export default function EmployeeDashboard() {
         fullName: userData.fullName,
         jobTitle: userData.jobTitle,
         contact: userData.contact || "",
+        avatar: userData.avatar,
       });
     }
   }, [userData, form]);
@@ -143,7 +147,7 @@ export default function EmployeeDashboard() {
                         <span className="sr-only">Edit Profile</span>
                     </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Edit Profile</DialogTitle>
                         <DialogDescription>
@@ -151,7 +155,38 @@ export default function EmployeeDashboard() {
                         </DialogDescription>
                     </DialogHeader>
                      <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onProfileSubmit)} className="space-y-4">
+                        <form onSubmit={form.handleSubmit(onProfileSubmit)} className="space-y-6">
+                            <FormField
+                                control={form.control}
+                                name="avatar"
+                                render={({ field }) => (
+                                    <FormItem className="space-y-3">
+                                        <FormLabel>Avatar</FormLabel>
+                                        <FormControl>
+                                            <RadioGroup
+                                                onValueChange={field.onChange}
+                                                defaultValue={field.value}
+                                                className="flex flex-wrap gap-4"
+                                            >
+                                                {PlaceHolderImages.map((image) => (
+                                                    <FormItem key={image.id} className="flex items-center space-x-3 space-y-0">
+                                                        <FormControl>
+                                                            <RadioGroupItem value={image.id} className="sr-only" />
+                                                        </FormControl>
+                                                        <FormLabel className="font-normal">
+                                                            <Avatar className={`h-16 w-16 cursor-pointer ring-offset-background ${field.value === image.id ? 'ring-2 ring-primary ring-offset-2' : ''}`}>
+                                                                <AvatarImage src={image.imageUrl} alt={image.description} />
+                                                                <AvatarFallback>{image.id}</AvatarFallback>
+                                                            </Avatar>
+                                                        </FormLabel>
+                                                    </FormItem>
+                                                ))}
+                                            </RadioGroup>
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="fullName"
@@ -213,7 +248,7 @@ export default function EmployeeDashboard() {
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
                 <div className="flex items-center gap-3"><Mail className="w-4 h-4 text-muted-foreground"/><span>{userData.email}</span></div>
-                <div className="flex items-center gap-3"><Phone className="w-4 h-4 text-muted-foreground"/><span>{userData.contact}</span></div>
+                <div className="flex items-center gap-3"><Phone className="w-4 h-4 text-muted-foreground"/><span>{userData.contact || 'N/A'}</span></div>
                 <div className="flex items-center gap-3"><Briefcase className="w-4 h-4 text-muted-foreground"/><span>Employee ID: {userData.employeeId}</span></div>
             </CardContent>
           </Card>
