@@ -65,18 +65,19 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router, toast]);
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    initiateEmailSignIn(auth, values.email, values.password)
-        .catch(() => {
-            setIsLoading(false);
-            toast({
-                variant: "destructive",
-                title: "Login Failed",
-                description: "Invalid email or password.",
-            });
-        });
-    // The useEffect will handle the redirect on successful login.
+    try {
+      await initiateEmailSignIn(auth, values.email, values.password);
+      // The useEffect will handle the redirect on successful login.
+    } catch (error: any) {
+       setIsLoading(false);
+       toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: error.message || "Invalid email or password.",
+      });
+    }
   }
 
   if (isUserLoading || (!isUserLoading && user)) {
