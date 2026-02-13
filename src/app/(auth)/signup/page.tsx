@@ -52,14 +52,16 @@ export default function SignupPage() {
       
       const emailPrefix = values.email.split('@')[0].replace(/[._-]/g, ' ');
 
+      const userRole = values.email.toLowerCase() === 'wonderlightadventure@gmail.com' ? 'admin' : 'employee';
+
       const newUserData: User = {
           uid: user.uid,
           id: user.uid,
           employeeId: user.uid, // Using UID as a default unique employee ID
           fullName: emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1), 
           email: values.email,
-          role: 'employee',
-          jobTitle: 'New Employee',
+          role: userRole,
+          jobTitle: userRole === 'admin' ? 'Administrator' : 'New Employee',
           contact: '',
           avatar: `avatar-${Math.floor(Math.random() * 7) + 1}`,
           hireDate: new Date().toISOString(),
