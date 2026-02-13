@@ -6,7 +6,7 @@ import * as z from "zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from "@/firebase";
+import { useFirebase, initiateEmailSignUp, setDocumentNonBlocking } from "@/firebase";
 import {
   collection,
   query,
@@ -14,7 +14,6 @@ import {
   getDocs,
   doc,
 } from "firebase/firestore";
-import { createUserWithEmailAndPassword } from "firebase/auth";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -68,7 +67,7 @@ export default function SignupPage() {
          throw new Error("This Employee ID is already associated with an account.");
       }
 
-      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+      const userCredential = await initiateEmailSignUp(auth, values.email, values.password);
       const user = userCredential.user;
 
       const employeeDocRef = doc(firestore, "employees", employeeDoc.id);

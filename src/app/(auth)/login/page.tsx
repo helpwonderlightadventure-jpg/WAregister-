@@ -67,21 +67,16 @@ export default function LoginPage() {
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    initiateEmailSignIn(auth, values.email, values.password);
-    // The useEffect will handle the redirect on successful login.
-    // We can add a listener for sign-in failures here.
-    auth.onAuthStateChanged((user) => {
-      if (!user) {
-        setTimeout(() => {
+    initiateEmailSignIn(auth, values.email, values.password)
+        .catch(() => {
             setIsLoading(false);
             toast({
                 variant: "destructive",
                 title: "Login Failed",
                 description: "Invalid email or password.",
             });
-        }, 1000);
-      }
-    });
+        });
+    // The useEffect will handle the redirect on successful login.
   }
 
   if (isUserLoading || (!isUserLoading && user)) {
