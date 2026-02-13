@@ -141,7 +141,7 @@ export default function LoginPage() {
           </div>
         </div>
         <Button variant="outline" asChild className="w-full">
-          <Link href="/admin">Admin Panel</Link>
+          <Link href="/admin/login">Admin Panel</Link>
         </Button>
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Don't have an account?{" "}

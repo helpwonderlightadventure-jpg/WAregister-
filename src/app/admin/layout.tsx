@@ -15,9 +15,12 @@ import { LayoutDashboard, Users, FolderKanban } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
-import { useUser } from "@/firebase";
+import { useFirebase } from "@/firebase";
 import { useEffect } from "react";
 import Link from "next/link";
+import { doc, getDoc } from "firebase/firestore";
+import type { User } from "@/lib/types";
+
 
 const navItems = [
   { href: "/admin", icon: LayoutDashboard, label: "Dashboard" },
@@ -31,15 +34,39 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const { user, isUserLoading, firestore } = useFirebase();
 
   useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.replace("/login");
-    }
-  }, [user, isUserLoading, router]);
+    if (isUserLoading) return; 
 
+    if (!user) {
+      if (pathname !== "/admin/login") {
+        router.replace("/admin/login");
+      }
+      return;
+    }
+
+    const userDocRef = doc(firestore, "employees", user.uid);
+    getDoc(userDocRef).then((docSnap) => {
+      if (docSnap.exists()) {
+        const userData = docSnap.data() as User;
+        if (userData.role !== "admin") {
+          router.replace("/employee");
+        } else if (pathname === "/admin/login") {
+          router.replace("/admin");
+        }
+      } else {
+        router.replace("/login");
+      }
+    });
+
+  }, [user, isUserLoading, router, pathname, firestore]);
+
+  if (pathname === '/admin/login') {
+    return <>{children}</>;
+  }
+  
   if (isUserLoading || !user) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
