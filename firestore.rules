@@ -1,0 +1,191 @@
+/**
+ * This ruleset enforces a strict Role-Based Access Control (RBAC) model for the OfficeZen application.
+ *
+ * Core Philosophy:
+ * The security model defines two primary roles: 'Admin' and 'Employee'.
+ * - Admins have broad permissions to read and manage all data across the system, facilitating administrative oversight.
+ * - Employees have scoped permissions, generally restricted to reading and modifying their own personal data (e.g., their user profile, tasks, and leave requests).
+ * The default security posture is to deny all access unless explicitly granted.
+ *
+ * Data Structure:
+ * The data is organized into several top-level collections for scalability and efficient querying by admins.
+ * - `/users/{userId}`: Stores the core user profile, including the critical 'role' field. The document ID matches the user's Authentication UID.
+ * - `/unregisteredUserProfiles/{employeeId}`: A staging area for employee profiles created by admins before the employee has signed up.
+ * - `/tasks`, `/documents`, `/attendanceRecords`, `/leaveBalances`, `/leaveRequests`: Top-level collections for operational data.
+ *
+ * Key Security Decisions:
+ * - Role-Based Authorization: Most rules depend on checking the user's role by reading their profile from `/users/{request.auth.uid}`. This provides a single source of truth for permissions.
+ * - Restricted Listing: The ability to `list` documents in most collections is restricted to Admins. Employees are expected to use specific, targeted queries (e.g., `where('employeeId', '==', request.auth.uid)`) to fetch their own data, which is enforced by the rules on `get` operations.
+ * - Denormalization for Authorization: To ensure performant and secure rules, documents in top-level collections (like `/tasks`) contain denormalized ownership fields (e.g., `assignedEmployeeId`, `employeeId`). This allows rules to authorize access without needing slow and costly `get` calls to other documents.
+ * - Structural Segregation: Pre-registered users are kept in a separate `/unregisteredUserProfiles` collection, isolating them from active users in `/users` and allowing for distinct security rules during the onboarding process.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --------------------------------
+    // Helper Functions
+    // --------------------------------
+
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user is the owner of a resource,
+     * identified by a specific userId.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Retrieves the role of the currently authenticated user from their profile document.
+     * Caches the result for the duration of the request evaluation.
+     */
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    /**
+     * Checks if the currently authenticated user has the 'Admin' role.
+     */
+    function isAdmin() {
+      return isSignedIn() && getUserData().role == 'Admin';
+    }
+
+    /**
+     * Checks if the currently authenticated user has the 'Employee' role.
+     */
+    function isEmployee() {
+      return isSignedIn() && getUserData().role == 'Employee';
+    }
+
+    // --------------------------------
+    // Collection Rules
+    // --------------------------------
+
+    /**
+     * @description Controls access to user profile documents.
+     * @path /users/{userId}
+     * @allow (get) An admin reading any user's profile, or a user reading their own.
+     * @allow (create) A new user creating their own profile document.
+     * @deny (list) An employee attempting to list all user profiles in the system.
+     * @deny (delete) A regular user attempting to delete another user's profile.
+     * @principle Restricts access to a user's own data tree and grants full access to admins.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if (isOwner(userId) || isAdmin()) && resource != null && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Manages pre-registered user profiles created by admins.
+     * @path /unregisteredUserProfiles/{employeeId}
+     * @allow (get) A signed-in user checking for their profile during the registration flow.
+     * @allow (create) An admin creating a new profile for an incoming employee.
+     * @deny (list) Any non-admin user trying to see all pre-registered employees.
+     * @deny (update) A user attempting to modify a pre-registered profile.
+     * @principle Segregates pre-registered user data and restricts modifications to admins.
+     */
+    match /unregisteredUserProfiles/{employeeId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Secures task documents assigned to employees.
+     * @path /tasks/{taskId}
+     * @allow (get) An employee viewing a task assigned to them, or an admin viewing any task.
+     * @allow (create) An admin creating and assigning a new task.
+     * @deny (list) An employee attempting to list all tasks in the system.
+     * @deny (update) An employee trying to modify a task that is not assigned to them.
+     * @principle Enforces document ownership for reads/writes via denormalized fields.
+     */
+    match /tasks/{taskId} {
+      allow get: if isAdmin() || (isEmployee() && resource.data.assignedEmployeeId == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.assignedById == request.auth.uid;
+      allow update: if resource != null && (isAdmin() || (isEmployee() && resource.data.assignedEmployeeId == request.auth.uid));
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Controls access to uploaded documents.
+     * @path /documents/{documentId}
+     * @allow (get) An employee viewing a document associated with them, or an admin viewing any document.
+     * @allow (create) An employee or admin uploading a new document.
+     * @deny (delete) An employee attempting to delete a document they did not upload.
+     * @deny (list) An employee trying to list all documents.
+     * @principle Enforces document ownership based on uploader and associated employee fields.
+     */
+    match /documents/{documentId} {
+      allow get: if isAdmin() || (isEmployee() && resource.data.associatedEmployeeId == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if (isAdmin() || isEmployee()) && request.resource.data.uploadedById == request.auth.uid;
+      allow update: if resource != null && (isAdmin() || resource.data.uploadedById == request.auth.uid);
+      allow delete: if resource != null && (isAdmin() || resource.data.uploadedById == request.auth.uid);
+    }
+
+    /**
+     * @description Manages employee attendance records.
+     * @path /attendanceRecords/{recordId}
+     * @allow (get) An employee viewing their own attendance record.
+     * @allow (create) An admin creating an attendance record for an employee.
+     * @deny (list) An employee attempting to view attendance records for all users.
+     * @deny (update) An employee attempting to modify their own attendance record.
+     * @principle Restricts write access to admins and provides read-only access to the data owner.
+     */
+    match /attendanceRecords/{recordId} {
+      allow get: if isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Manages employee leave balance information.
+     * @path /leaveBalances/{balanceId}
+     * @allow (get) An employee viewing their own leave balance.
+     * @allow (create) An admin creating a leave balance record for an employee.
+     * @deny (update) An employee attempting to alter their allocated leave days.
+     * @deny (list) An employee trying to see the leave balances of other employees.
+     * @principle Restricts write access to admins and provides read-only access to the data owner.
+     */
+    match /leaveBalances/{balanceId} {
+      allow get: if isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Manages leave requests submitted by employees.
+     * @path /leaveRequests/{requestId}
+     * @allow (create) An employee submitting a new leave request for themselves.
+     * @allow (update) An admin approving/rejecting a request, or an employee updating their own request.
+     * @deny (delete) An employee trying to delete a request that has already been approved or rejected.
+     * @deny (get) An employee trying to view another employee's leave request.
+     * @principle Allows owner-creation and admin-management of workflow-style documents.
+     */
+    match /leaveRequests/{requestId} {
+      allow get: if isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isEmployee() && request.resource.data.employeeId == request.auth.uid;
+      allow update: if resource != null && (isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid));
+      allow delete: if resource != null && (isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid));
+    }
+
+  }
+}

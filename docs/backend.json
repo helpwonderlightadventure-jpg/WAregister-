@@ -1,0 +1,511 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents an individual user within the OfficeZen system, encompassing both employees and administrators. This entity stores core profile information and is linked to various operational data.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "A unique identifier assigned to an employee, used for initial signup and internal identification."
+        },
+        "email": {
+          "type": "string",
+          "description": "The official email address of the user, used for login and receiving notifications.",
+          "format": "email"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The full name of the employee or administrator."
+        },
+        "jobPost": {
+          "type": "string",
+          "description": "The official job post or designation of the employee."
+        },
+        "contactNumber": {
+          "type": "string",
+          "description": "The primary contact telephone number for the user."
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user within the system, e.g., 'Admin' or 'Employee', dictating access privileges."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "employeeId",
+        "email",
+        "fullName",
+        "jobPost",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Task": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Task",
+      "type": "object",
+      "description": "Represents a work assignment or task given to an employee, including its description, deadline, and current status.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Task entity."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title or brief summary of the assigned work."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the work or task requirements."
+        },
+        "deadline": {
+          "type": "string",
+          "description": "The date and time by which the task is expected to be completed.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the task (e.g., 'Pending', 'In Progress', 'Completed')."
+        },
+        "assignedEmployeeId": {
+          "type": "string",
+          "description": "Reference to the UserProfile of the employee to whom the task is assigned. (Relationship: UserProfile 1:N Task)"
+        },
+        "assignedById": {
+          "type": "string",
+          "description": "Reference to the UserProfile of the administrator who assigned the task. (Relationship: UserProfile 1:N Task)"
+        },
+        "completionDate": {
+          "type": "string",
+          "description": "The actual date and time when the task was completed, if applicable.",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the task was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the task was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "deadline",
+        "status",
+        "assignedEmployeeId",
+        "assignedById",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Document": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Document",
+      "type": "object",
+      "description": "Stores information about documents uploaded in the system, which can be related to employees or specific tasks.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Document entity."
+        },
+        "title": {
+          "type": "string",
+          "description": "A descriptive title for the document."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "The original file name of the uploaded document."
+        },
+        "fileUrl": {
+          "type": "string",
+          "description": "The URL or URI where the document file is stored.",
+          "format": "uri"
+        },
+        "uploadedById": {
+          "type": "string",
+          "description": "Reference to the UserProfile of the user who uploaded the document. (Relationship: UserProfile 1:N Document)"
+        },
+        "associatedEmployeeId": {
+          "type": "string",
+          "description": "Reference to the UserProfile of the employee this document is primarily associated with. (Relationship: UserProfile 1:N Document)"
+        },
+        "associatedTaskId": {
+          "type": "string",
+          "description": "Optional reference to a Task entity if the document is related to a specific task. (Relationship: Task 1:N Document)"
+        },
+        "uploadDate": {
+          "type": "string",
+          "description": "The date and time when the document was uploaded.",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "An optional description or summary of the document content."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the document record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the document record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "fileName",
+        "fileUrl",
+        "uploadedById",
+        "associatedEmployeeId",
+        "uploadDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AttendanceRecord",
+      "type": "object",
+      "description": "Records the attendance status for an employee on a specific date.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the AttendanceRecord entity."
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Reference to the UserProfile of the employee for this attendance record. (Relationship: UserProfile 1:N AttendanceRecord)"
+        },
+        "recordDate": {
+          "type": "string",
+          "description": "The date for which the attendance is recorded.",
+          "format": "date"
+        },
+        "status": {
+          "type": "string",
+          "description": "The attendance status (e.g., 'Present', 'Absent', 'Half-Day', 'Leave')."
+        },
+        "checkInTime": {
+          "type": "string",
+          "description": "Optional timestamp for when the employee checked in.",
+          "format": "date-time"
+        },
+        "checkOutTime": {
+          "type": "string",
+          "description": "Optional timestamp for when the employee checked out.",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Any additional notes or reasons regarding the attendance record (e.g., reason for absence)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the attendance record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the attendance record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "employeeId",
+        "recordDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaveBalance": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LeaveBalance",
+      "type": "object",
+      "description": "Manages an employee's leave entitlements and consumption for a specific type of leave within a given period (e.g., annually).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LeaveBalance entity."
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Reference to the UserProfile of the employee whose leave balance is tracked. (Relationship: UserProfile 1:N LeaveBalance)"
+        },
+        "year": {
+          "type": "number",
+          "description": "The calendar year for which this leave balance is valid."
+        },
+        "leaveType": {
+          "type": "string",
+          "description": "The type of leave (e.g., 'Annual Leave', 'Sick Leave', 'Casual Leave')."
+        },
+        "allocatedDays": {
+          "type": "number",
+          "description": "The total number of leave days allocated to the employee for this leave type and period."
+        },
+        "usedDays": {
+          "type": "number",
+          "description": "The number of leave days already used by the employee for this leave type and period."
+        },
+        "remainingDays": {
+          "type": "number",
+          "description": "The number of remaining leave days for the employee for this leave type and period."
+        },
+        "updatedById": {
+          "type": "string",
+          "description": "Reference to the UserProfile of the admin who last updated this leave balance, if applicable. (Relationship: UserProfile 1:N LeaveBalance)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the leave balance record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the leave balance record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "employeeId",
+        "year",
+        "leaveType",
+        "allocatedDays",
+        "usedDays",
+        "remainingDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaveRequest": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LeaveRequest",
+      "type": "object",
+      "description": "Details an individual request for leave made by an employee, including its type, duration, reason, and approval status.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LeaveRequest entity."
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Reference to the UserProfile of the employee who submitted the leave request. (Relationship: UserProfile 1:N LeaveRequest)"
+        },
+        "leaveType": {
+          "type": "string",
+          "description": "The type of leave requested (e.g., 'Annual Leave', 'Sick Leave'), corresponding to types in LeaveBalance."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "The start date of the requested leave period.",
+          "format": "date"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The end date of the requested leave period.",
+          "format": "date"
+        },
+        "numberOfDays": {
+          "type": "number",
+          "description": "The total number of days requested for leave."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The reason provided by the employee for the leave request."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current approval status of the leave request (e.g., 'Pending', 'Approved', 'Rejected', 'Canceled')."
+        },
+        "requestedDate": {
+          "type": "string",
+          "description": "The date and time when the leave request was submitted.",
+          "format": "date-time"
+        },
+        "approvedById": {
+          "type": "string",
+          "description": "Reference to the UserProfile of the administrator who approved or rejected the request. (Relationship: UserProfile 1:N LeaveRequest)"
+        },
+        "approvalDate": {
+          "type": "string",
+          "description": "The date and time when the leave request was approved or rejected.",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the leave request record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the leave request record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "employeeId",
+        "leaveType",
+        "startDate",
+        "endDate",
+        "numberOfDays",
+        "reason",
+        "status",
+        "requestedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores individual user profiles. The `userId` in the path corresponds directly to `request.auth.uid`. This document contains the user's role (e.g., 'Admin', 'Employee'), which is crucial for role-based access control throughout the application. The `id` field within the document explicitly matches the `userId` from the path. This collection provides Authorization Independence for user profiles as the current user's UID directly maps to their profile document.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase Authentication UID of the user, matching `request.auth.uid`."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/unregisteredUserProfiles/{employeeId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "A temporary staging collection for `UserProfile` entities created by administrators for new employees who have not yet completed their Firebase Authentication signup. These documents are used during the employee registration process to link a new Firebase Auth UID to an existing `employeeId` and email. Once registered, the employee's full profile is moved to `/users/{userId}`.",
+          "params": [
+            {
+              "name": "employeeId",
+              "description": "The unique `employeeId` used to initially identify an employee before Firebase Auth registration."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/tasks/{taskId}",
+        "definition": {
+          "entityName": "Task",
+          "schema": {
+            "$ref": "#/backend/entities/Task"
+          },
+          "description": "A top-level collection for all tasks assigned within the system. Each task document includes `assignedEmployeeId` (the `userId` of the employee it's assigned to) and `assignedById` (the `userId` of the admin who assigned it). These fields are denormalized for Authorization Independence, allowing security rules to directly check ownership and assignment without requiring `get()` operations. This structure enables secure QAPs for both employees (querying their own tasks) and admins (querying all tasks).",
+          "params": [
+            {
+              "name": "taskId",
+              "description": "The unique identifier for a specific task."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/documents/{documentId}",
+        "definition": {
+          "entityName": "Document",
+          "schema": {
+            "$ref": "#/backend/entities/Document"
+          },
+          "description": "A top-level collection for all documents uploaded in the system. Each document includes `uploadedById` (the `userId` of the uploader) and `associatedEmployeeId` (the `userId` of the employee the document is primarily related to). These fields are denormalized for Authorization Independence, enabling direct checks in security rules. This supports secure QAPs where employees can view their own documents and admins can view all documents.",
+          "params": [
+            {
+              "name": "documentId",
+              "description": "The unique identifier for a specific document."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/attendanceRecords/{recordId}",
+        "definition": {
+          "entityName": "AttendanceRecord",
+          "schema": {
+            "$ref": "#/backend/entities/AttendanceRecord"
+          },
+          "description": "A top-level collection for all attendance records. Each record includes `employeeId` to directly associate it with a specific user. This field is denormalized for Authorization Independence, allowing security rules to verify the employee's ownership directly. This supports secure QAPs for employees to view their own attendance and for admins to view all records.",
+          "params": [
+            {
+              "name": "recordId",
+              "description": "The unique identifier for a specific attendance record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/leaveBalances/{balanceId}",
+        "definition": {
+          "entityName": "LeaveBalance",
+          "schema": {
+            "$ref": "#/backend/entities/LeaveBalance"
+          },
+          "description": "A top-level collection managing employee leave entitlements. Each document includes `employeeId` to directly link it to the respective user, and `updatedById` if an admin modified it. These fields provide Authorization Independence for ownership checks within security rules. This enables secure QAPs for employees to view their leave balances and for admins to manage all balances.",
+          "params": [
+            {
+              "name": "balanceId",
+              "description": "The unique identifier for a specific leave balance record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/leaveRequests/{requestId}",
+        "definition": {
+          "entityName": "LeaveRequest",
+          "schema": {
+            "$ref": "#/backend/entities/LeaveRequest"
+          },
+          "description": "A top-level collection storing individual leave requests submitted by employees. Each document includes `employeeId` (who submitted the request) and `approvedById` (the admin who handled it). These fields provide Authorization Independence for verifying ownership and approval status directly. This facilitates secure QAPs for employees to view their requests and for admins to manage all requests.",
+          "params": [
+            {
+              "name": "requestId",
+              "description": "The unique identifier for a specific leave request."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The recommended Firestore structure is designed to be highly secure, scalable, and debuggable, strictly adhering to the core design principles. The primary strategy for achieving Authorization Independence and enabling secure Queryable Access Patterns (QAPs) involves a combination of top-level collections for shared data types and extensive denormalization of authorization context within each document.\n\n1.  **Authorization Independence (CRITICAL):** For entities like `Task`, `Document`, `AttendanceRecord`, `LeaveBalance`, and `LeaveRequest`, authorization attributes (e.g., `assignedEmployeeId`, `uploadedById`, `employeeId`, `assignedById`) are directly embedded within each document. This eliminates the need for `get()` calls in security rules to check parent documents or related user profiles, thereby preserving atomic operations and simplifying rule logic. For instance, a `Task` document directly contains `assignedEmployeeId`, allowing rules to check `resource.data.assignedEmployeeId == request.auth.uid` without reading the associated user's profile.\n\n2.  **DBAC and `request.auth.uid`:** The `UserProfile` documents are stored in a dedicated `/users/{userId}` collection, where `{userId}` is always `request.auth.uid`. This direct mapping ensures that role-based access control (DBAC) can rely solely on `request.auth.uid` to identify the user and retrieve their `role` directly from their own profile document, facilitating quick and explicit authorization decisions.\n\n3.  **Structural Segregation for QAPs:**\n    *   **`UserProfile`:** The `/users/{userId}` collection provides individual user profiles, where each employee can securely retrieve their own data using `request.auth.uid`. Admins are granted broad access to list and manage all user profiles.\n    *   **`UnregisteredUserProfiles`:** A dedicated staging collection `/unregisteredUserProfiles/{employeeId}` segregates employees who have been added by an admin but have not yet completed the Firebase Authentication signup process. This ensures clear boundaries and controlled access during the initial user onboarding.\n    *   **Top-level Collections for Shared Data:** Collections like `/tasks`, `/documents`, `/attendanceRecords`, `/leaveBalances`, and `/leaveRequests` are maintained at the root level. This structure allows admins to perform efficient `list` operations across all data (e.g., 'list all tasks', 'list all documents'). For employees, these top-level collections enable secure QAPs by allowing them to query only their own data using denormalized fields (e.g., a query on `/tasks` filtered by `assignedEmployeeId == request.auth.uid`). This avoids inefficient fan-out reads across user subcollections for admin views, while still providing robust data isolation for individual employees through rules.\n\n4.  **Clarity and Predictability:** Wildcards are semantically named (e.g., `{userId}`, `{taskId}`). Authorization-critical fields like `employeeId`, `assignedEmployeeId`, `uploadedById`, and `assignedById` are consistently named across entities. The `role` field in `UserProfile` explicitly defines user privileges, ensuring clear intent for security rules.\n\nThis design effectively balances the need for strict user data isolation with the operational requirements of an admin panel that needs to view and manage all system data, all while keeping security rules simple and atomic."
+  }
+}
