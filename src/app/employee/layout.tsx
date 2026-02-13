@@ -11,7 +11,7 @@ import {
   SidebarMenuButton,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, FileText, CalendarCheck, LogOut } from "lucide-react";
+import { LayoutDashboard, FileText, Home } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
@@ -20,6 +20,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 
 const navItems = [
+  { href: "/", icon: Home, label: "Home" },
   { href: "/employee", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/employee/documents", icon: FileText, label: "Documents" },
 ];
@@ -59,24 +60,26 @@ export default function EmployeeLayout({
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
-            {navItems.map((item) => (
-              <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={
-                    item.href === "/employee"
-                      ? pathname === item.href
-                      : pathname.startsWith(item.href)
-                  }
-                  tooltip={{ children: item.label }}
-                >
-                  <Link href={item.href}>
+            {navItems.map((item) => {
+              const isActive = item.href === '/'
+                ? pathname === '/'
+                : (item.href === "/employee"
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href));
+              
+              return (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    isActive={isActive}
+                    tooltip={{ children: item.label }}
+                    onClick={() => router.push(item.href)}
+                  >
                     <item.icon />
                     <span>{item.label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            })}
           </SidebarMenu>
         </SidebarContent>
       </Sidebar>
