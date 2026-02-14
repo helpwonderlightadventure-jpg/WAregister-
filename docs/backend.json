@@ -417,17 +417,6 @@
         "schema": {
           "$ref": "#/entities/WorkTask"
         }
-      },
-      "roles_admin": {
-        "description": "A sentinel collection to identify administrators. The existence of a document with the user's UID as the document ID signifies administrative privileges.",
-        "schema": {
-          "type": "object",
-          "properties": {
-            "isAdmin": {
-              "type": "boolean"
-            }
-          }
-        }
       }
     }
   }

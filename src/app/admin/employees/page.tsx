@@ -188,18 +188,6 @@ export default function AdminEmployeesPage() {
 
     const employeeRef = doc(firestore, 'employees', selectedEmployee.id);
     try {
-      // Handle role change side-effects for permissions
-      if (data.role !== selectedEmployee.role) {
-        const adminRoleRef = doc(firestore, "roles_admin", selectedEmployee.id);
-        if (data.role === 'admin') {
-          // Grant admin privileges
-          await setDocumentNonBlocking(adminRoleRef, { isAdmin: true }, { merge: false });
-        } else {
-          // Revoke admin privileges
-          await deleteDocumentNonBlocking(adminRoleRef);
-        }
-      }
-
       await updateDocumentNonBlocking(employeeRef, {
         ...data,
         lastUpdated: new Date().toISOString(),
@@ -247,11 +235,6 @@ export default function AdminEmployeesPage() {
       };
 
       await setDoc(userDocRef, newUserData, { merge: false });
-
-      if (data.role === 'admin') {
-        const adminRoleRef = doc(firestore, "roles_admin", user.uid);
-        await setDoc(adminRoleRef, { isAdmin: true }, { merge: false });
-      }
 
       toast({
         title: "Employee Created",

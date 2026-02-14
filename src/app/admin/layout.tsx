@@ -17,13 +17,11 @@ import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote, Sc
 import { usePathname, useRouter } from 'next/navigation';
 import { Logo } from '@/components/logo';
 import { UserNav } from '@/components/user-nav';
-import { useFirebase, useCollection, useMemoFirebase, useDoc, setDocumentNonBlocking } from '@/firebase';
-import { useEffect, useState } from 'react';
+import { useFirebase, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { doc, collectionGroup, query, where } from 'firebase/firestore';
 import type { User, LeaveRequest } from '@/lib/types';
-import { getAuth } from 'firebase/auth';
-
 
 const navItems = [
   { href: '/admin', icon: LayoutDashboard, label: 'Dashboard' },
@@ -102,16 +100,11 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { user, isUserLoading, firestore } = useFirebase();
-  
-  console.log(getAuth().currentUser);
 
   const userDocRef = useMemoFirebase(() => (user ? doc(firestore, 'employees', user.uid) : null), [firestore, user]);
   const { data: userData, isLoading: isUserDataLoading } = useDoc<User>(userDocRef);
 
-  const adminRoleDocRef = useMemoFirebase(() => (user ? doc(firestore, 'roles_admin', user.uid) : null), [firestore, user]);
-  const { data: adminRole, isLoading: isAdminRoleLoading } = useDoc<{ isAdmin: boolean }>(adminRoleDocRef);
-
-  const isDataLoading = isUserLoading || isUserDataLoading || isAdminRoleLoading;
+  const isDataLoading = isUserLoading || isUserDataLoading;
 
   useEffect(() => {
     if (isDataLoading) return;
@@ -132,23 +125,19 @@ export default function AdminLayout({
       router.replace('/employee');
       return;
     }
-
-    if (userData.role === 'admin' && !adminRole && adminRoleDocRef) {
-      setDocumentNonBlocking(adminRoleDocRef, { isAdmin: true }, { merge: false });
-    }
     
-    if (userData.role === 'admin' && adminRole?.isAdmin && pathname === '/admin/login') {
+    if (userData.role === 'admin' && pathname === '/admin/login') {
         router.replace('/admin');
     }
 
-  }, [isDataLoading, user, userData, adminRole, pathname, router, adminRoleDocRef]);
+  }, [isDataLoading, user, userData, pathname, router]);
 
-  if (isDataLoading || !user || !userData || userData.role !== 'admin') {
+  if (isDataLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p className="text-muted-foreground">Loading your workspace...</p>
+          <p className="text-muted-foreground">Verifying permissions...</p>
         </div>
       </div>
     );
@@ -156,6 +145,17 @@ export default function AdminLayout({
   
   if (pathname === '/admin/login') {
       return <>{children}</>;
+  }
+
+  if (userData?.role !== 'admin') {
+     return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-muted-foreground">Redirecting...</p>
+        </div>
+      </div>
+    );
   }
 
   return <AdminPages>{children}</AdminPages>;
