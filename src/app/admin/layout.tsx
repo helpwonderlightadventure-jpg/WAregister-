@@ -17,7 +17,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
 import { useFirebase, useCollection, useMemoFirebase, useDoc } from "@/firebase";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { doc, collectionGroup, query, where, setDoc } from "firebase/firestore";
 import type { User, LeaveRequest } from "@/lib/types";
@@ -41,7 +41,6 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { user, isUserLoading, firestore } = useFirebase();
-  const [isHealing, setIsHealing] = useState(false);
 
   // Get employee profile data
   const userDocRef = useMemoFirebase(() => {
@@ -55,22 +54,22 @@ export default function AdminLayout({
     if (!firestore || !user) return null;
     return doc(firestore, "roles_admin", user.uid);
   }, [firestore, user]);
-  const { data: adminRole, isLoading: isAdminRoleLoading } = useDoc<{ isAdmin: boolean }>(adminRoleDocRef);
+  const { data: adminRole, isLoading: isAdminRoleLoading, hasPendingWrites: isAdminRolePending } = useDoc<{ isAdmin: boolean }>(adminRoleDocRef);
 
   // Combine loading states and derive admin status
-  const isLoading = isUserLoading || isUserDataLoading || isAdminRoleLoading || isHealing;
+  const isLoading = isUserLoading || isUserDataLoading || isAdminRoleLoading;
   const isRoleVerifiedAdmin = userData?.role === 'admin';
   const hasAdminDoc = adminRole?.isAdmin === true;
-  const isAdminVerified = isRoleVerifiedAdmin && hasAdminDoc;
+  // A user is only truly verified if the role doc exists AND has no pending writes on the client.
+  const isAdminVerified = isRoleVerifiedAdmin && hasAdminDoc && !isAdminRolePending;
   
   // Self-healing and redirection logic
   useEffect(() => {
-    // Don't do anything until all initial data has been loaded.
     if (isUserLoading || isUserDataLoading || isAdminRoleLoading) {
-      return;
+      return; // Wait until all initial data is loaded to prevent premature redirects
     }
 
-    // 1. Redirect unauthenticated users to the login page.
+    // 1. Unauthenticated users are redirected to login
     if (!user) {
       if (pathname !== "/admin/login") {
         router.replace("/admin/login");
@@ -78,35 +77,29 @@ export default function AdminLayout({
       return;
     }
 
-    // 2. Handle cases where user data is missing or role is incorrect.
+    // 2. Authenticated, but inconsistent data (e.g., no user profile)
     if (!userData) {
-      // User is authenticated but has no profile; this is an inconsistent state.
-      router.replace("/login");
-      return;
-    }
-    if (userData.role !== 'admin') {
-      // User is not an admin, redirect to the employee dashboard.
-      router.replace("/employee");
+      router.replace("/login"); // Or a dedicated error/setup page
       return;
     }
 
-    // 3. Self-healing: If the user is an admin but lacks the roles_admin doc, create it.
-    if (isRoleVerifiedAdmin && !hasAdminDoc && adminRoleDocRef && !isHealing) {
-      const healPermissions = async () => {
-        setIsHealing(true); // Prevent re-renders and queries during the write.
-        try {
-          // Await the write to ensure it completes on the backend before proceeding.
-          await setDoc(adminRoleDocRef, { isAdmin: true });
-        } catch (error) {
-          console.error("Failed to self-heal admin permissions:", error);
-        } finally {
-          setIsHealing(false);
-        }
-      };
-      healPermissions();
+    // 3. Authenticated, but not an admin based on their employee profile
+    if (userData.role !== 'admin') {
+      router.replace("/employee");
+      return;
     }
     
-    // 4. If the user is a verified admin and on the login page, redirect them to the dashboard.
+    // At this point, we know the user's profile role is 'admin'.
+    
+    // 4. Self-healing: If their profile is admin but the `roles_admin` doc is missing, create it.
+    if (!hasAdminDoc && adminRoleDocRef) {
+      // This write will trigger the `useDoc` hook for `adminRoleDocRef`.
+      // The `isAdminVerified` flag will remain false until this write is confirmed
+      // on the server, thanks to the `hasPendingWrites` check.
+      setDoc(adminRoleDocRef, { isAdmin: true });
+    }
+    
+    // 5. If fully verified as admin, redirect away from the login page to the dashboard.
     if (isAdminVerified && pathname === "/admin/login") {
       router.replace("/admin");
     }
@@ -114,16 +107,15 @@ export default function AdminLayout({
   }, [
     user, 
     userData, 
+    adminRole,
     isUserLoading, 
     isUserDataLoading, 
     isAdminRoleLoading, 
-    isRoleVerifiedAdmin, 
-    hasAdminDoc, 
     adminRoleDocRef, 
     pathname, 
-    router, 
-    isHealing,
-    isAdminVerified
+    router,
+    isAdminVerified,
+    hasAdminDoc,
   ]);
 
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
