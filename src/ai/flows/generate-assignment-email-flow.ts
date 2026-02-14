@@ -1,14 +1,15 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for generating a professional email notification when a new work task is assigned to an employee.
+ * @fileOverview A Genkit flow for generating and sending a professional email notification when a new work task is assigned to an employee.
  *
- * - generateAssignmentEmail - A function that generates an email notification for a new work assignment.
+ * - generateAssignmentEmail - A function that generates and sends an email notification for a new work assignment.
  * - GenerateAssignmentEmailInput - The input type for the generateAssignmentEmail function.
  * - GenerateAssignmentEmailOutput - The return type for the generateAssignmentEmail function.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { sendEmail } from '@/services/email';
 
 const GenerateAssignmentEmailInputSchema = z.object({
   workTitle: z.string().describe('The title of the assigned work task.'),
@@ -63,7 +64,7 @@ Please generate only the email subject and body in JSON format.
 Example Output:
 {
   "subject": "New Work Assignment: [Work Title]",
-  "body": "Dear Employee,\nThis email is to inform you about a new work assignment.\n\nWork Title: [Work Title]\nDescription: [Work Description]\nDeadline: [Deadline Date]\n\nPlease ensure to complete this task by the deadline.\n\nBest regards,\nOffice Management System"
+  "body": "Dear Employee,\\nThis email is to inform you about a new work assignment.\\n\\nWork Title: [Work Title]\\nDescription: [Work Description]\\nDeadline: [Deadline Date]\\n\\nPlease ensure to complete this task by the deadline.\\n\\nBest regards,\\nOffice Management System"
 }
 `,
 });
@@ -75,7 +76,20 @@ const generateAssignmentEmailFlow = ai.defineFlow(
     outputSchema: GenerateAssignmentEmailOutputSchema,
   },
   async input => {
+    // 1. Generate the email content
     const {output} = await generateAssignmentEmailPrompt(input);
-    return output!;
+    if (!output) {
+      throw new Error('Failed to generate email content.');
+    }
+
+    // 2. Send the email using the new service
+    await sendEmail({
+      to: input.employeeEmail,
+      subject: output.subject,
+      html: output.body.replace(/\n/g, '<br>'), // Convert newlines to breaks for HTML email
+    });
+    
+    // 3. Return the generated content (as before)
+    return output;
   }
 );
