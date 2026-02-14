@@ -102,13 +102,17 @@ export default function AdminLayout({
   const { user, isUserLoading, firestore } = useFirebase();
 
   const userDocRef = useMemoFirebase(() => (user ? doc(firestore, 'employees', user.uid) : null), [firestore, user]);
-  const { data: userData, isLoading: isUserDataLoading } = useDoc<User>(userDocRef);
+  const { data: userData, isLoading: isUserDataLoading, hasPendingWrites } = useDoc<User>(userDocRef);
 
-  const isDataLoading = isUserLoading || isUserDataLoading;
+  // isDataLoading now includes the pending writes check. This ensures that we wait for the server
+  // to confirm the user's role before proceeding, fixing the race condition.
+  const isDataLoading = isUserLoading || isUserDataLoading || hasPendingWrites;
 
   useEffect(() => {
+    // Return early if data is still loading to avoid premature redirection.
     if (isDataLoading) return;
 
+    // If there's no authenticated user, redirect to the main admin login.
     if (!user) {
       if (pathname !== '/admin/login') {
         router.replace('/admin/login');
@@ -116,16 +120,20 @@ export default function AdminLayout({
       return;
     }
 
+    // If there is a user, but their data doesn't exist in Firestore (inconsistent state).
     if (!userData) {
+      // Forcing a re-check or redirecting to a safe page.
       router.replace('/login');
       return;
     }
 
+    // If the user is not an admin, they should not be in the admin section.
     if (userData.role !== 'admin') {
       router.replace('/employee');
       return;
     }
     
+    // If the user IS an admin and tries to access the admin login page, redirect them to the dashboard.
     if (userData.role === 'admin' && pathname === '/admin/login') {
         router.replace('/admin');
     }
@@ -143,10 +151,12 @@ export default function AdminLayout({
     );
   }
   
+  // Special case: render the login page without the admin sidebar.
   if (pathname === '/admin/login') {
       return <>{children}</>;
   }
 
+  // If data is loaded and the user is confirmed to be a non-admin, show a redirecting state.
   if (userData?.role !== 'admin') {
      return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -158,5 +168,6 @@ export default function AdminLayout({
     );
   }
 
+  // Only render the full admin layout if all checks pass.
   return <AdminPages>{children}</AdminPages>;
 }
