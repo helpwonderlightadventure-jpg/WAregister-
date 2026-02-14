@@ -104,7 +104,7 @@ type EmployeeFormValues = z.infer<typeof employeeFormSchema>;
 type AddEmployeeFormValues = z.infer<typeof addEmployeeFormSchema>;
 
 export default function AdminEmployeesPage() {
-  const { firestore, auth } = useFirebase();
+  const { firestore, auth, user: currentUser } = useFirebase();
   const { toast } = useToast();
 
   const employeesQuery = useMemoFirebase(() => {
@@ -174,7 +174,17 @@ export default function AdminEmployeesPage() {
   };
 
   async function onEditSubmit(data: EmployeeFormValues) {
-    if (!firestore || !selectedEmployee) return;
+    if (!firestore || !selectedEmployee || !currentUser) return;
+
+    if (selectedEmployee.id === currentUser.uid && data.role !== 'admin') {
+      toast({
+        variant: 'destructive',
+        title: 'Action Forbidden',
+        description: 'You cannot remove your own administrator privileges.',
+      });
+      setIsEditDialogOpen(false);
+      return;
+    }
 
     const employeeRef = doc(firestore, 'employees', selectedEmployee.id);
     try {
