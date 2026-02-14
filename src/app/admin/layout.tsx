@@ -37,12 +37,12 @@ function AdminPages({ children }: { children: React.ReactNode }) {
   const { firestore } = useFirebase();
   const [canQuery, setCanQuery] = useState(false);
 
-  // The parent AdminLayout component already ensures that this component only renders
-  // when the user is a fully verified admin. However, there can be a brief moment
-  // of inconsistency in Firestore's backend. Adding a small delay ensures that
-  // the `exists()` check in security rules has the latest data.
+  // The parent AdminLayout component ensures this component only renders for verified admins.
+  // However, there can be a brief moment of eventual consistency on Firestore's backend
+  // after permissions are first created. Adding a small delay here ensures that the `exists()`
+  // check in security rules has the latest data before the query runs, preventing a race condition.
   useEffect(() => {
-    const timer = setTimeout(() => setCanQuery(true), 500); // Delay of 500ms
+    const timer = setTimeout(() => setCanQuery(true), 1000); // 1-second delay for reliability
     return () => clearTimeout(timer);
   }, []);
 
