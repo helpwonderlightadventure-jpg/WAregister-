@@ -20,7 +20,7 @@ import { UserNav } from "@/components/user-nav";
 import { useFirebase, useCollection, useMemoFirebase } from "@/firebase";
 import { useEffect } from "react";
 import Link from "next/link";
-import { doc, getDoc, collectionGroup, query, where } from "firebase/firestore";
+import { doc, getDoc, collectionGroup, query, where, setDoc } from "firebase/firestore";
 import type { User, LeaveRequest } from "@/lib/types";
 
 
@@ -66,8 +66,21 @@ export default function AdminLayout({
         const userData = docSnap.data() as User;
         if (userData.role !== "admin") {
           router.replace("/employee");
-        } else if (pathname === "/admin/login") {
-          router.replace("/admin");
+        } else {
+          // Self-healing: Ensure roles_admin document exists for admins
+          const adminRoleRef = doc(firestore, "roles_admin", user.uid);
+          getDoc(adminRoleRef).then(adminDocSnap => {
+            if (!adminDocSnap.exists()) {
+              // The roles are out of sync. Fix it by creating the admin role document.
+              // This is safe because we already confirmed userData.role is 'admin'.
+              // The security rules allow a user to create their own admin role doc.
+              setDoc(adminRoleRef, { isAdmin: true });
+            }
+          });
+          
+          if (pathname === "/admin/login") {
+            router.replace("/admin");
+          }
         }
       } else {
         router.replace("/login");
