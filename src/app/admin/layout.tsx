@@ -17,7 +17,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Logo } from '@/components/logo';
 import { UserNav } from '@/components/user-nav';
 import { useFirebase, useCollection, useMemoFirebase, useDoc, setDocumentNonBlocking } from '@/firebase';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { doc, collectionGroup, query, where } from 'firebase/firestore';
 import type { User, LeaveRequest } from '@/lib/types';
@@ -35,23 +35,13 @@ const navItems = [
 
 function AdminPages({ children }: { children: React.ReactNode }) {
   const { firestore } = useFirebase();
-  const [canFetchAdminData, setCanFetchAdminData] = useState(false);
 
-  // This useEffect introduces a small delay before fetching admin-wide data.
-  // This is a workaround for a potential Firestore race condition where a collection group query
-  // might execute before the security rule's `exists()` check can see a very recent
-  // write to the `roles_admin` collection, causing a permission error.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setCanFetchAdminData(true);
-    }, 250); // A small delay is usually sufficient.
-    return () => clearTimeout(timer);
-  }, []);
-
+  // The parent AdminLayout component already ensures that this component only renders
+  // when the user is a fully verified admin. Therefore, we can query directly without a delay.
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
-    if (!firestore || !canFetchAdminData) return null;
+    if (!firestore) return null;
     return query(collectionGroup(firestore, 'leaveRequests'), where('status', '==', 'Pending'));
-  }, [firestore, canFetchAdminData]);
+  }, [firestore]);
 
   const { data: pendingLeaveRequests } = useCollection<LeaveRequest>(pendingLeaveRequestsQuery);
   const pendingRequestsCount = pendingLeaveRequests?.length ?? 0;
