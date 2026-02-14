@@ -103,6 +103,12 @@ export default function AdminTasksPage() {
   
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
+    defaultValues: {
+      employeeId: undefined,
+      title: '',
+      description: '',
+      deadline: undefined,
+    },
   });
 
   async function onAssignSubmit(data: TaskFormValues) {
@@ -259,6 +265,7 @@ export default function AdminTasksPage() {
                             disabled={(date) =>
                               date < new Date(new Date().setHours(0, 0, 0, 0))
                             }
+                            initialFocus
                           />
                         </PopoverContent>
                       </Popover>

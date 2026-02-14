@@ -103,6 +103,11 @@ export default function AdminEmployeesPage() {
 
   const form = useForm<EmployeeFormValues>({
     resolver: zodResolver(employeeFormSchema),
+    defaultValues: {
+      fullName: '',
+      jobTitle: '',
+      role: 'employee',
+    },
   });
 
   React.useEffect(() => {
