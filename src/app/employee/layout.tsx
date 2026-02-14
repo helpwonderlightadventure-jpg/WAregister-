@@ -11,7 +11,7 @@ import {
   SidebarMenuButton,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, FileText, Home } from "lucide-react";
+import { LayoutDashboard, FileText, Home, Plane } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
@@ -23,6 +23,7 @@ const navItems = [
   { href: "/", icon: Home, label: "Home" },
   { href: "/employee", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/employee/documents", icon: FileText, label: "Documents" },
+  { href: "/employee/leave", icon: Plane, label: "My Leave" },
 ];
 
 export default function EmployeeLayout({

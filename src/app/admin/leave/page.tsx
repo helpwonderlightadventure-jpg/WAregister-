@@ -1,10 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { collection, collectionGroup, doc, query } from 'firebase/firestore';
-import { format } from 'date-fns';
+import { collection, collectionGroup, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
+import { format, differenceInCalendarDays } from 'date-fns';
 
-import { useCollection, useFirebase, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import type { User, LeaveRequest, LeaveRequestStatus, LeaveBalance } from '@/lib/types';
 import {
   Table,
@@ -64,21 +64,62 @@ export default function AdminLeavePage() {
 
   const isLoading = isEmployeesLoading || isLeaveRequestsLoading || isLeaveBalancesLoading;
 
-  const handleStatusUpdate = async (request: LeaveRequest, status: LeaveRequestStatus) => {
-    if (!firestore) return;
+  const handleStatusUpdate = async (request: LeaveRequest, newStatus: LeaveRequestStatus) => {
+    if (!firestore || request.status === newStatus) return;
+
     const requestRef = doc(firestore, 'employees', request.employeeId, 'leaveRequests', request.id);
+    const originalStatus = request.status;
+
     try {
-      await updateDocumentNonBlocking(requestRef, { status });
-      toast({
-        title: `Request Status Updated`,
-        description: `Leave request has been set to ${status.toLowerCase()}.`,
-      });
+        const batch = writeBatch(firestore);
+        
+        // Update the leave request status
+        batch.update(requestRef, { status: newStatus });
+
+        // Adjust leave balance if status is changing to or from 'Approved'
+        const leaveDuration = differenceInCalendarDays(new Date(request.endDate), new Date(request.startDate)) + 1;
+
+        if (leaveDuration > 0) {
+            const balanceQuery = query(
+                collection(firestore, 'employees', request.employeeId, 'leaveBalances'),
+                where('leaveType', '==', request.leaveType)
+            );
+            const balanceSnapshot = await getDocs(balanceQuery);
+
+            if (!balanceSnapshot.empty) {
+                const balanceDoc = balanceSnapshot.docs[0];
+                const balanceData = balanceDoc.data() as LeaveBalance;
+                let used = balanceData.used;
+
+                if (originalStatus !== 'Approved' && newStatus === 'Approved') {
+                    // Newly Approved: decrease remaining days
+                    used += leaveDuration;
+                } else if (originalStatus === 'Approved' && newStatus !== 'Approved') {
+                    // No longer Approved: increase remaining days
+                    used -= leaveDuration;
+                }
+                
+                if (used !== balanceData.used) {
+                    const remaining = balanceData.total - used;
+                    batch.update(balanceDoc.ref, { used, remaining });
+                }
+            }
+        }
+
+        await batch.commit();
+      
+        toast({
+            title: `Request Status Updated`,
+            description: `Leave request has been set to ${newStatus.toLowerCase()}.`,
+        });
+
     } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: 'Update Failed',
-        description: 'Could not update the leave request status.',
-      });
+        console.error("Error updating status and balance:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Update Failed',
+            description: 'Could not update the leave request and/or balance.',
+        });
     }
   };
 
