@@ -16,10 +16,10 @@ import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote, Sc
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
-import { useFirebase, useCollection, useMemoFirebase, useDoc, setDocumentNonBlocking } from "@/firebase";
-import { useEffect } from "react";
+import { useFirebase, useCollection, useMemoFirebase, useDoc } from "@/firebase";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { doc, collectionGroup, query, where } from "firebase/firestore";
+import { doc, collectionGroup, query, where, setDoc } from "firebase/firestore";
 import type { User, LeaveRequest } from "@/lib/types";
 
 
@@ -41,6 +41,7 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { user, isUserLoading, firestore } = useFirebase();
+  const [isHealing, setIsHealing] = useState(false);
 
   // Get employee profile data
   const userDocRef = useMemoFirebase(() => {
@@ -57,15 +58,19 @@ export default function AdminLayout({
   const { data: adminRole, isLoading: isAdminRoleLoading } = useDoc<{ isAdmin: boolean }>(adminRoleDocRef);
 
   // Combine loading states and derive admin status
-  const isLoading = isUserLoading || isUserDataLoading || isAdminRoleLoading;
+  const isLoading = isUserLoading || isUserDataLoading || isAdminRoleLoading || isHealing;
   const isRoleVerifiedAdmin = userData?.role === 'admin';
   const hasAdminDoc = adminRole?.isAdmin === true;
   const isAdminVerified = isRoleVerifiedAdmin && hasAdminDoc;
   
   // Self-healing and redirection logic
   useEffect(() => {
-    if (isLoading) return; // Wait for all data to load before making decisions
+    // Don't do anything until all initial data has been loaded.
+    if (isUserLoading || isUserDataLoading || isAdminRoleLoading) {
+      return;
+    }
 
+    // 1. Redirect unauthenticated users to the login page.
     if (!user) {
       if (pathname !== "/admin/login") {
         router.replace("/admin/login");
@@ -73,30 +78,56 @@ export default function AdminLayout({
       return;
     }
 
-    if (userData && userData.role !== 'admin') {
+    // 2. Handle cases where user data is missing or role is incorrect.
+    if (!userData) {
+      // User is authenticated but has no profile; this is an inconsistent state.
+      router.replace("/login");
+      return;
+    }
+    if (userData.role !== 'admin') {
+      // User is not an admin, redirect to the employee dashboard.
       router.replace("/employee");
       return;
     }
 
-    if (!userData) {
-      // User is authenticated, but no profile exists. Redirect to login to handle this state.
-      router.replace("/login");
-      return;
-    }
-
-    // Self-healing: if user is 'admin' in their profile but missing the roles_admin doc, create it.
-    if (isRoleVerifiedAdmin && !hasAdminDoc && adminRoleDocRef) {
-      setDocumentNonBlocking(adminRoleDocRef, { isAdmin: true });
-      // The useDoc hook will automatically pick up this change and trigger a re-render.
+    // 3. Self-healing: If the user is an admin but lacks the roles_admin doc, create it.
+    if (isRoleVerifiedAdmin && !hasAdminDoc && adminRoleDocRef && !isHealing) {
+      const healPermissions = async () => {
+        setIsHealing(true); // Prevent re-renders and queries during the write.
+        try {
+          // Await the write to ensure it completes on the backend before proceeding.
+          await setDoc(adminRoleDocRef, { isAdmin: true });
+        } catch (error) {
+          console.error("Failed to self-heal admin permissions:", error);
+        } finally {
+          setIsHealing(false);
+        }
+      };
+      healPermissions();
     }
     
+    // 4. If the user is a verified admin and on the login page, redirect them to the dashboard.
     if (isAdminVerified && pathname === "/admin/login") {
       router.replace("/admin");
     }
 
-  }, [user, userData, isLoading, isRoleVerifiedAdmin, hasAdminDoc, adminRoleDocRef, pathname, router, isAdminVerified]);
+  }, [
+    user, 
+    userData, 
+    isUserLoading, 
+    isUserDataLoading, 
+    isAdminRoleLoading, 
+    isRoleVerifiedAdmin, 
+    hasAdminDoc, 
+    adminRoleDocRef, 
+    pathname, 
+    router, 
+    isHealing,
+    isAdminVerified
+  ]);
 
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
+    // Crucially, this query is only created when the user is fully verified as an admin.
     if (!firestore || !isAdminVerified) return null;
     return query(collectionGroup(firestore, 'leaveRequests'), where('status', '==', 'Pending'));
   }, [firestore, isAdminVerified]);
@@ -107,9 +138,8 @@ export default function AdminLayout({
     return <>{children}</>;
   }
   
+  // Keep showing the loading spinner until all permissions are fully verified.
   if (isLoading || !isAdminVerified) {
-    // If user is authenticated but not yet a verified admin, show loading.
-    // This prevents rendering child components that depend on admin permissions.
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
