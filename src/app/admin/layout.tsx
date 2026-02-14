@@ -18,7 +18,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
 import { useFirebase, useCollection, useMemoFirebase } from "@/firebase";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { doc, getDoc, collectionGroup, query, where, setDoc } from "firebase/firestore";
 import type { User, LeaveRequest } from "@/lib/types";
@@ -42,11 +42,12 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { user, isUserLoading, firestore } = useFirebase();
+  const [isAdminVerified, setIsAdminVerified] = useState(false);
 
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdminVerified) return null;
     return query(collectionGroup(firestore, 'leaveRequests'), where('status', '==', 'Pending'));
-  }, [firestore]);
+  }, [firestore, isAdminVerified]);
   const { data: pendingLeaveRequests } = useCollection<LeaveRequest>(pendingLeaveRequestsQuery);
   const pendingRequestsCount = pendingLeaveRequests?.length ?? 0;
 
@@ -59,7 +60,8 @@ export default function AdminLayout({
       }
       return;
     }
-
+    
+    setIsAdminVerified(false);
     const userDocRef = doc(firestore, "employees", user.uid);
     getDoc(userDocRef).then((docSnap) => {
       if (docSnap.exists()) {
@@ -74,7 +76,11 @@ export default function AdminLayout({
               // The roles are out of sync. Fix it by creating the admin role document.
               // This is safe because we already confirmed userData.role is 'admin'.
               // The security rules allow a user to create their own admin role doc.
-              setDoc(adminRoleRef, { isAdmin: true });
+              setDoc(adminRoleRef, { isAdmin: true }).then(() => {
+                setIsAdminVerified(true);
+              }).catch(err => console.error("Failed to self-heal admin role:", err));
+            } else {
+              setIsAdminVerified(true);
             }
           });
           
@@ -93,12 +99,12 @@ export default function AdminLayout({
     return <>{children}</>;
   }
   
-  if (isUserLoading || !user) {
+  if (isUserLoading || !user || !isAdminVerified) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p className="text-muted-foreground">Loading...</p>
+          <p className="text-muted-foreground">Verifying permissions...</p>
         </div>
       </div>
     );
