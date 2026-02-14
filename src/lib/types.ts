@@ -44,12 +44,6 @@ export type Attendance = {
   status: 'Present' | 'Absent';
 };
 
-export type Leave = {
-  total: number;
-  used: number;
-  remaining: number;
-};
-
 export type AttendanceStatus = 'Present' | 'Absent' | 'On Leave';
 
 export type AttendanceRecord = {
@@ -96,3 +90,5 @@ export type LeaveBalance = {
   used: number;
   remaining: number;
 };
+
+    

@@ -22,8 +22,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { User, Task, Leave, TaskStatus } from "@/lib/types";
-import { getLeaveDetails } from "@/lib/data";
+import type { User, Task, LeaveBalance, TaskStatus } from "@/lib/types";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Briefcase, Mail, Pen, Phone } from "lucide-react";
 import { useCollection, useDoc, useFirebase, setDocumentNonBlocking } from "@/firebase";
@@ -75,7 +74,6 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 export default function EmployeeDashboard() {
   const { user, firestore, isUserLoading } = useFirebase();
-  const [leave, setLeave] = useState<Leave | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const { toast } = useToast();
 
@@ -91,6 +89,12 @@ export default function EmployeeDashboard() {
   }, [firestore, user]);
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksQuery);
   
+  const leaveBalancesQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'employees', user.uid, 'leaveBalances'));
+  }, [firestore, user]);
+  const { data: leaveBalances, isLoading: areLeaveBalancesLoading } = useCollection<LeaveBalance>(leaveBalancesQuery);
+
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: {
@@ -111,12 +115,6 @@ export default function EmployeeDashboard() {
       });
     }
   }, [userData, form, isEditDialogOpen]);
-
-  useEffect(() => {
-    if (user) {
-      setLeave(getLeaveDetails(user.uid));
-    }
-  }, [user]);
 
   async function onProfileSubmit(data: ProfileFormValues) {
     if (!userDocRef || !user || !userData) return;
@@ -159,7 +157,7 @@ export default function EmployeeDashboard() {
       ? userData.avatar
       : PlaceHolderImages.find((p) => p.id === userData?.avatar)?.imageUrl);
 
-  const loading = isUserLoading || isUserDocLoading || areTasksLoading;
+  const loading = isUserLoading || isUserDocLoading || areTasksLoading || areLeaveBalancesLoading;
 
   if (loading || !userData) {
     return <DashboardSkeleton />;
@@ -277,21 +275,32 @@ export default function EmployeeDashboard() {
           
           <Card>
             <CardHeader>
-                <CardTitle>Leave Status</CardTitle>
+                <CardTitle>Leave Balances</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="flex justify-between items-center">
-                    <span className="text-muted-foreground">Total Leave</span>
-                    <span className="font-bold text-lg">{leave?.total}</span>
-                </div>
-                 <div className="flex justify-between items-center">
-                    <span className="text-muted-foreground">Used Leave</span>
-                    <span className="font-bold text-lg">{leave?.used}</span>
-                </div>
-                 <div className="flex justify-between items-center">
-                    <span className="text-muted-foreground">Remaining Leave</span>
-                    <span className="font-bold text-lg text-primary">{leave?.remaining}</span>
-                </div>
+            <CardContent className="space-y-3">
+              {leaveBalances && leaveBalances.length > 0 ? (
+                leaveBalances.map((balance) => (
+                  <div key={balance.id} className="p-4 rounded-lg border bg-background/50">
+                    <h4 className="font-semibold mb-2">{balance.leaveType}</h4>
+                    <div className="space-y-1 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Total:</span>
+                        <span>{balance.total} days</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Used:</span>
+                        <span>{balance.used} days</span>
+                      </div>
+                      <div className="flex justify-between font-medium text-base mt-2 pt-2 border-t">
+                        <span className="text-muted-foreground">Remaining:</span>
+                        <span className="text-primary">{balance.remaining} days</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-4">No leave balances assigned.</p>
+              )}
             </CardContent>
           </Card>
 
@@ -397,3 +406,5 @@ function DashboardSkeleton() {
     </div>
   );
 }
+
+    

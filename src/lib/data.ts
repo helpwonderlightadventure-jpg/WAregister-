@@ -1,4 +1,4 @@
-import type { User, Task, Document, Leave, Attendance } from './types';
+import type { User, Task, Document, Attendance } from './types';
 
 // Mock data is no longer used, but the functions can be kept for now
 // if they are used for generating placeholder content on pages that
@@ -9,12 +9,6 @@ export const users: User[] = [];
 export const tasks: Task[] = [];
 
 export const documents: Document[] = [];
-
-export const getLeaveDetails = (employeeId: string): Leave => {
-    // Mock logic
-    const baseLeave = { total: 20, used: 5 };
-    return { ...baseLeave, remaining: baseLeave.total - baseLeave.used };
-};
 
 export const getAttendance = (employeeId: string): Attendance[] => {
     // Mock logic
@@ -30,3 +24,5 @@ export const getAttendance = (employeeId: string): Attendance[] => {
     }
     return attendance.reverse();
 }
+
+    
