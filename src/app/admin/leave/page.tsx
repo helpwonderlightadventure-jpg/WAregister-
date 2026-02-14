@@ -5,7 +5,7 @@ import { collection, collectionGroup, doc, query } from 'firebase/firestore';
 import { format } from 'date-fns';
 
 import { useCollection, useFirebase, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import type { User, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
+import type { User, LeaveRequest, LeaveRequestStatus, LeaveBalance } from '@/lib/types';
 import {
   Table,
   TableBody,
@@ -48,13 +48,21 @@ export default function AdminLeavePage() {
     if (!firestore) return null;
     return query(collection(firestore, 'employees'));
   }, [firestore]);
-  const { data: employees } = useCollection<User>(employeesQuery);
+  const { data: employees, isLoading: isEmployeesLoading } = useCollection<User>(employeesQuery);
   
   const leaveRequestsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collectionGroup(firestore, 'leaveRequests'));
   }, [firestore]);
-  const { data: leaveRequests, isLoading } = useCollection<LeaveRequest>(leaveRequestsQuery);
+  const { data: leaveRequests, isLoading: isLeaveRequestsLoading } = useCollection<LeaveRequest>(leaveRequestsQuery);
+
+  const leaveBalancesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collectionGroup(firestore, 'leaveBalances'));
+  }, [firestore]);
+  const { data: leaveBalances, isLoading: isLeaveBalancesLoading } = useCollection<LeaveBalance>(leaveBalancesQuery);
+
+  const isLoading = isEmployeesLoading || isLeaveRequestsLoading || isLeaveBalancesLoading;
 
   const handleStatusUpdate = async (request: LeaveRequest, status: LeaveRequestStatus) => {
     if (!firestore) return;
@@ -90,6 +98,7 @@ export default function AdminLeavePage() {
                 <TableHead>Employee</TableHead>
                 <TableHead>Dates</TableHead>
                 <TableHead>Type</TableHead>
+                <TableHead>Remaining Balance</TableHead>
                 <TableHead>Reason</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -98,16 +107,20 @@ export default function AdminLeavePage() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">Loading leave requests...</TableCell>
+                  <TableCell colSpan={7} className="h-24 text-center">Loading leave requests...</TableCell>
                 </TableRow>
               ) : leaveRequests && leaveRequests.length > 0 ? (
                 leaveRequests.map(request => {
                   const employee = employees?.find(e => e.id === request.employeeId);
+                  const balance = leaveBalances?.find(b => b.employeeId === request.employeeId && b.leaveType === request.leaveType);
                   return (
                     <TableRow key={request.id}>
                       <TableCell>{employee?.fullName || request.employeeId}</TableCell>
                       <TableCell>{format(new Date(request.startDate), 'PPP')} - {format(new Date(request.endDate), 'PPP')}</TableCell>
                       <TableCell>{request.leaveType}</TableCell>
+                      <TableCell>
+                        {balance !== undefined ? `${balance.remaining} days` : <span className="text-muted-foreground">N/A</span>}
+                      </TableCell>
                       <TableCell className="max-w-xs truncate">{request.reason}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className={statusColors[request.status]}>{request.status}</Badge>
@@ -142,7 +155,7 @@ export default function AdminLeavePage() {
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">No leave requests found.</TableCell>
+                  <TableCell colSpan={7} className="h-24 text-center">No leave requests found.</TableCell>
                 </TableRow>
               )}
             </TableBody>
