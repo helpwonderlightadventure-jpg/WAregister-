@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { CalendarIcon, Plane } from 'lucide-react';
+import type { DateRange } from 'react-day-picker';
 
 import { useCollection, useFirebase, setDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import type { LeaveRequest, LeaveRequestStatus } from '@/lib/types';
@@ -55,12 +56,11 @@ import { cn } from '@/lib/utils';
 
 const leaveRequestFormSchema = z.object({
   leaveType: z.string().min(1, 'Please specify the type of leave.'),
-  startDate: z.date({ required_error: 'A start date is required.' }),
-  endDate: z.date({ required_error: 'An end date is required.' }),
+  dates: z.object({
+    from: z.date({ required_error: 'A start date is required.' }),
+    to: z.date({ required_error: 'An end date is required.' }),
+  }, { required_error: 'Please select a date range.' }),
   reason: z.string().min(1, 'Please provide a reason for your leave.'),
-}).refine(data => data.endDate >= data.startDate, {
-  message: "End date cannot be before start date.",
-  path: ["endDate"],
 });
 
 
@@ -95,7 +95,7 @@ export default function EmployeeLeavePage() {
   });
 
   async function onSubmit(data: LeaveRequestFormValues) {
-    if (!firestore || !user) return;
+    if (!firestore || !user || !data.dates?.from || !data.dates?.to) return;
     
     const leaveRequestsCollectionRef = collection(firestore, 'employees', user.uid, 'leaveRequests');
     const newDocRef = doc(leaveRequestsCollectionRef);
@@ -103,8 +103,8 @@ export default function EmployeeLeavePage() {
     const newLeaveRequest: Omit<LeaveRequest, 'id'> = {
       employeeId: user.uid,
       requestDate: new Date().toISOString(),
-      startDate: data.startDate.toISOString(),
-      endDate: data.endDate.toISOString(),
+      startDate: data.dates.from.toISOString(),
+      endDate: data.dates.to.toISOString(),
       leaveType: data.leaveType,
       reason: data.reason,
       status: 'Pending',
@@ -160,88 +160,55 @@ export default function EmployeeLeavePage() {
                       </FormItem>
                     )}
                   />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="startDate"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                          <FormLabel>Start Date</FormLabel>
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <FormControl>
-                                <Button
-                                  variant={"outline"}
-                                  className={cn(
-                                    "pl-3 text-left font-normal",
-                                    !field.value && "text-muted-foreground"
-                                  )}
-                                >
-                                  {field.value ? (
-                                    format(field.value, "PPP")
+                  <FormField
+                    control={form.control}
+                    name="dates"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Leave Dates</FormLabel>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                id="date"
+                                variant={"outline"}
+                                className={cn(
+                                  "w-full justify-start text-left font-normal",
+                                  !field.value?.from && "text-muted-foreground"
+                                )}
+                              >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {field.value?.from ? (
+                                  field.value.to ? (
+                                    <>
+                                      {format(field.value.from, "LLL dd, y")} -{" "}
+                                      {format(field.value.to, "LLL dd, y")}
+                                    </>
                                   ) : (
-                                    <span>Pick a date</span>
-                                  )}
-                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                </Button>
-                              </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="start">
-                              <Calendar
-                                mode="single"
-                                selected={field.value}
-                                onSelect={field.onChange}
-                                disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
-                                initialFocus
-                              />
-                            </PopoverContent>
-                          </Popover>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="endDate"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                          <FormLabel>End Date</FormLabel>
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <FormControl>
-                                <Button
-                                  variant={"outline"}
-                                  className={cn(
-                                    "pl-3 text-left font-normal",
-                                    !field.value && "text-muted-foreground"
-                                  )}
-                                >
-                                  {field.value ? (
-                                    format(field.value, "PPP")
-                                  ) : (
-                                    <span>Pick a date</span>
-                                  )}
-                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                </Button>
-                              </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="start">
-                              <Calendar
-                                mode="single"
-                                selected={field.value}
-                                onSelect={field.onChange}
-                                disabled={(date) =>
-                                  date < (form.getValues("startDate") || new Date(new Date().setHours(0,0,0,0)))
-                                }
-                                initialFocus
-                              />
-                            </PopoverContent>
-                          </Popover>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
+                                    format(field.value.from, "LLL dd, y")
+                                  )
+                                ) : (
+                                  <span>Pick a date range</span>
+                                )}
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              initialFocus
+                              mode="range"
+                              defaultMonth={field.value?.from}
+                              selected={field.value as DateRange}
+                              onSelect={field.onChange}
+                              numberOfMonths={2}
+                              disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
+                            />
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <FormField
                     control={form.control}
                     name="reason"
