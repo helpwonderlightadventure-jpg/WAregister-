@@ -20,7 +20,7 @@ import type { Task, User } from "@/lib/types";
 import { Building, CheckCircle, Clock, Users } from "lucide-react";
 import type { TaskStatus } from "@/lib/types";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, collectionGroup, query } from "firebase/firestore";
+import { collection, query } from "firebase/firestore";
 
 const statusColors: Record<TaskStatus, string> = {
   Completed: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400 border-green-300 dark:border-green-600",
@@ -40,7 +40,7 @@ export default function AdminDashboard() {
 
   const tasksQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collectionGroup(firestore, "workTasks"));
+    return query(collection(firestore, "tasks"));
   }, [firestore]);
   const { data: tasks } = useCollection<Task>(tasksQuery);
 

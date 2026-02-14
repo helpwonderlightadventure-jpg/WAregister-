@@ -81,6 +81,11 @@
           "type": "string",
           "description": "Reference to the Employee assigned to this task. (Relationship: Employee 1:N WorkTask)"
         },
+        "employeeEmail": {
+          "type": "string",
+          "description": "The email of the employee the task is assigned to.",
+          "format": "email"
+        },
         "title": {
           "type": "string",
           "description": "The title or short name of the work task."
@@ -103,6 +108,10 @@
           "description": "The date and time when the task was assigned.",
           "format": "date-time"
         },
+        "assignedBy": {
+          "type": "string",
+          "description": "The name of the administrator who assigned the task."
+        },
         "completionDate": {
           "type": "string",
           "description": "The date and time when the task was marked as completed (optional).",
@@ -112,11 +121,13 @@
       "required": [
         "id",
         "employeeId",
+        "employeeEmail",
         "title",
         "description",
         "deadline",
         "status",
-        "assignedDate"
+        "assignedDate",
+        "assignedBy"
       ]
     },
     "Document": {
@@ -369,12 +380,6 @@
           "$ref": "#/entities/Employee"
         },
         "subcollections": {
-          "workTasks": {
-            "description": "Stores work tasks assigned to a specific employee.",
-            "schema": {
-              "$ref": "#/entities/WorkTask"
-            }
-          },
           "documents": {
             "description": "Stores documents associated with a specific employee.",
             "schema": {
@@ -405,6 +410,12 @@
               "$ref": "#/entities/LeaveBalance"
             }
           }
+        }
+      },
+       "tasks": {
+        "description": "Stores all work tasks for all employees.",
+        "schema": {
+          "$ref": "#/entities/WorkTask"
         }
       },
       "roles_admin": {

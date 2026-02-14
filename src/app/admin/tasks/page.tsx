@@ -3,16 +3,16 @@
 import * as React from 'react';
 import {
   collection,
-  collectionGroup,
   query,
+  doc,
 } from 'firebase/firestore';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
-import { CheckCircle, Clock, Users, FileText } from 'lucide-react';
+import { CheckCircle, Clock, Users, FileText, CalendarIcon } from 'lucide-react';
 
-import { useCollection, useFirebase, addDocumentNonBlocking, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirebase, addDocumentNonBlocking, useMemoFirebase, useDoc } from '@/firebase';
 import type { User, Task, TaskStatus } from '@/lib/types';
 import { generateAssignmentEmail } from '@/ai/flows/generate-assignment-email-flow';
 import {
@@ -60,12 +60,17 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
 
 const taskFormSchema = z.object({
   employeeId: z.string({ required_error: 'Please select an employee.' }),
   title: z.string().min(1, 'Task title is required.'),
   description: z.string().min(1, 'Task description is required.'),
-  deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Please use YYYY-MM-DD format." }),
+  deadline: z.date({
+    required_error: "A deadline is required.",
+  }),
 });
 
 type TaskFormValues = z.infer<typeof taskFormSchema>;
@@ -78,10 +83,16 @@ const statusColors: Record<TaskStatus, string> = {
 };
 
 export default function AdminTasksPage() {
-  const { firestore } = useFirebase();
+  const { firestore, user } = useFirebase();
   const { toast } = useToast();
   
   const [isAssignDialogOpen, setIsAssignDialogOpen] = React.useState(false);
+
+  const adminUserDocRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(firestore, 'employees', user.uid);
+  }, [user, firestore]);
+  const { data: adminUser } = useDoc<User>(adminUserDocRef);
 
   const employeesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -91,22 +102,16 @@ export default function AdminTasksPage() {
 
   const tasksQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collectionGroup(firestore, 'workTasks'));
+    return query(collection(firestore, 'tasks'));
   }, [firestore]);
   const { data: tasks, isLoading } = useCollection<Task>(tasksQuery);
   
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
-    defaultValues: {
-      employeeId: undefined,
-      title: '',
-      description: '',
-      deadline: '',
-    },
   });
 
   async function onAssignSubmit(data: TaskFormValues) {
-    if (!firestore) return;
+    if (!firestore || !adminUser) return;
     
     const selectedEmployee = employees?.find(e => e.id === data.employeeId);
     if(!selectedEmployee) {
@@ -114,10 +119,16 @@ export default function AdminTasksPage() {
         return;
     }
 
-    const tasksCollectionRef = collection(firestore, 'employees', data.employeeId, 'workTasks');
-    const newTask: Omit<Task, 'id'> = {
-      ...data,
+    const tasksCollectionRef = collection(firestore, 'tasks');
+    const newTask: Omit<Task, 'id' | 'completionDate'> = {
+      title: data.title,
+      description: data.description,
+      deadline: format(data.deadline, 'yyyy-MM-dd'),
+      employeeId: data.employeeId,
       status: 'Pending',
+      employeeEmail: selectedEmployee.email,
+      assignedBy: adminUser.fullName,
+      assignedDate: new Date().toISOString(),
     };
     
     try {
@@ -132,7 +143,7 @@ export default function AdminTasksPage() {
         await generateAssignmentEmail({
           workTitle: data.title,
           workDescription: data.description,
-          deadlineDate: format(new Date(data.deadline), 'PPP'), // Format for human readability in email
+          deadlineDate: format(data.deadline, 'PPP'), // Format for human readability in email
           employeeEmail: selectedEmployee.email,
           employeeId: selectedEmployee.employeeId,
         });
@@ -228,11 +239,39 @@ export default function AdminTasksPage() {
                   control={form.control}
                   name="deadline"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="flex flex-col">
                       <FormLabel>Deadline</FormLabel>
-                      <FormControl>
-                        <Input placeholder="YYYY-MM-DD" {...field} />
-                      </FormControl>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant={"outline"}
+                              className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, "PPP")
+                              ) : (
+                                <span>Pick a date</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            disabled={(date) =>
+                              date < new Date() || date < new Date("1900-01-01")
+                            }
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
                       <FormMessage />
                     </FormItem>
                   )}

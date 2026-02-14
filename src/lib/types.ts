@@ -22,6 +22,10 @@ export type Task = {
   deadline: string; // YYYY-MM-DD
   status: TaskStatus;
   employeeId: string;
+  employeeEmail: string;
+  assignedBy: string;
+  assignedDate: string;
+  completionDate?: string;
 };
 
 export type Document = {

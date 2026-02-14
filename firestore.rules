@@ -89,18 +89,6 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     // Collection Group Rules
     // -------------------------------------------------------------------------
-
-    /**
-     * @description Allows administrators to perform collection group queries across all 'workTasks'
-     * subcollections. This is essential for the admin dashboard to get a global view of all tasks.
-     * @path /{path=**}/workTasks/{workTaskId}
-     * @allow (get, list) An admin can list all tasks across all employees.
-     * @deny (get, list) A non-admin cannot perform this query.
-     * @principle Grants broad, read-only access for a privileged role to enable system-wide reporting.
-     */
-    match /{path=**}/workTasks/{workTaskId} {
-      allow get, list: if isAdmin();
-    }
     
     match /{path=**}/attendanceRecords/{attendanceRecordId} {
       allow get, list: if isAdmin();
@@ -151,18 +139,18 @@ service cloud.firestore {
     }
 
     /**
-     * @description Manages work tasks assigned to an employee. The employee can manage their
-     * own tasks, and admins can manage any employee's tasks. This rule is for direct collection access.
-     * @path /employees/{uid}/workTasks/{workTaskId}
-     * @allow (get) User 'user_123' can read their own task at `/employees/user_123/workTasks/task_abc`.
-     * @deny (create) User 'user_123' cannot create a task under another user's path at `/employees/user_456/workTasks/task_def`.
-     * @principle Restricts access to a user's own data tree, while validating relational integrity on write.
+     * @description Manages work tasks assigned to an employee. An employee can see their own
+     * tasks, and admins can manage all tasks.
+     * @path /tasks/{taskId}
+     * @allow (get) An admin can read any task. An employee can read their own assigned task.
+     * @deny (create) A non-admin cannot create a task.
+     * @principle Restricts access based on role, with admins having full control and users having read access to their own data.
      */
-    match /employees/{uid}/workTasks/{workTaskId} {
-      allow get, list: if isOwner(uid) || isAdmin();
-      allow create: if (isOwner(uid) || isAdmin()) && incomingDataBelongsToOwner(uid);
-      allow update: if (isExistingOwner(uid) || isExistingAdmin()) && isEmployeeIdImmutable();
-      allow delete: if isExistingOwner(uid) || isExistingAdmin();
+    match /tasks/{taskId} {
+      allow get, list: if isAdmin() || request.auth.uid == resource.data.employeeId;
+      allow create: if isAdmin();
+      allow update: if isAdmin() || request.auth.uid == resource.data.employeeId;
+      allow delete: if isAdmin();
     }
 
     /**

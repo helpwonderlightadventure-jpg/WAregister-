@@ -27,7 +27,7 @@ import { getLeaveDetails } from "@/lib/data";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Briefcase, Mail, Pen, Phone } from "lucide-react";
 import { useCollection, useDoc, useFirebase, setDocumentNonBlocking } from "@/firebase";
-import { collection, doc, query } from "firebase/firestore";
+import { collection, doc, query, where } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { useMemoFirebase } from "@/firebase/provider";
 import { Button } from "@/components/ui/button";
@@ -86,7 +86,7 @@ export default function EmployeeDashboard() {
 
   const tasksQuery = useMemoFirebase(() => {
     if (!user) return null;
-    return query(collection(firestore, "employees", user.uid, "workTasks"));
+    return query(collection(firestore, "tasks"), where("employeeId", "==", user.uid));
   }, [firestore, user]);
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksQuery);
   
