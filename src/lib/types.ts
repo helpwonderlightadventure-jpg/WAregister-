@@ -87,3 +87,12 @@ export type Salary = {
   status: SalaryStatus;
   dateCreated: string; // date-time
 };
+
+export type LeaveBalance = {
+  id: string;
+  employeeId: string;
+  leaveType: string;
+  total: number;
+  used: number;
+  remaining: number;
+};

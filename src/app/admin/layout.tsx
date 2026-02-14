@@ -11,7 +11,7 @@ import {
   SidebarMenuButton,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote } from "lucide-react";
+import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote, Scale } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
@@ -28,6 +28,7 @@ const navItems = [
   { href: "/admin/tasks", icon: FolderKanban, label: "Tasks" },
   { href: "/admin/attendance", icon: CalendarDays, label: "Attendance" },
   { href: "/admin/leave", icon: Plane, label: "Leave Requests" },
+  { href: "/admin/leave-balances", icon: Scale, label: "Leave Balances" },
   { href: "/admin/payroll", icon: Banknote, label: "Payroll" },
 ];
 
