@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   Sidebar,
@@ -11,26 +11,26 @@ import {
   SidebarMenuButton,
   SidebarTrigger,
   SidebarMenuBadge,
-} from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote, Scale } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
-import { Logo } from "@/components/logo";
-import { UserNav } from "@/components/user-nav";
-import { useFirebase, useCollection, useMemoFirebase, useDoc } from "@/firebase";
-import { useEffect } from "react";
-import Link from "next/link";
-import { doc, collectionGroup, query, where, setDoc } from "firebase/firestore";
-import type { User, LeaveRequest } from "@/lib/types";
+} from '@/components/ui/sidebar';
+import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote, Scale } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Logo } from '@/components/logo';
+import { UserNav } from '@/components/user-nav';
+import { useFirebase, useCollection, useMemoFirebase, useDoc, setDocumentNonBlocking } from '@/firebase';
+import { useEffect } from 'react';
+import Link from 'next/link';
+import { doc, collectionGroup, query, where } from 'firebase/firestore';
+import type { User, LeaveRequest } from '@/lib/types';
 
 
 const navItems = [
-  { href: "/admin", icon: LayoutDashboard, label: "Dashboard" },
-  { href: "/admin/employees", icon: Users, label: "Employees" },
-  { href: "/admin/tasks", icon: FolderKanban, label: "Tasks" },
-  { href: "/admin/attendance", icon: CalendarDays, label: "Attendance" },
-  { href: "/admin/leave", icon: Plane, label: "Leave Requests" },
-  { href: "/admin/leave-balances", icon: Scale, label: "Leave Balances" },
-  { href: "/admin/payroll", icon: Banknote, label: "Payroll" },
+  { href: '/admin', icon: LayoutDashboard, label: 'Dashboard' },
+  { href: '/admin/employees', icon: Users, label: 'Employees' },
+  { href: '/admin/tasks', icon: FolderKanban, label: 'Tasks' },
+  { href: '/admin/attendance', icon: CalendarDays, label: 'Attendance' },
+  { href: '/admin/leave', icon: Plane, label: 'Leave Requests' },
+  { href: '/admin/leave-balances', icon: Scale, label: 'Leave Balances' },
+  { href: '/admin/payroll', icon: Banknote, label: 'Payroll' },
 ];
 
 export default function AdminLayout({
@@ -45,77 +45,78 @@ export default function AdminLayout({
   // Get employee profile data
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, "employees", user.uid);
+    return doc(firestore, 'employees', user.uid);
   }, [firestore, user]);
   const { data: userData, isLoading: isUserDataLoading } = useDoc<User>(userDocRef);
 
   // Get admin role data from the sentinel collection
   const adminRoleDocRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, "roles_admin", user.uid);
+    return doc(firestore, 'roles_admin', user.uid);
   }, [firestore, user]);
   const { data: adminRole, isLoading: isAdminRoleLoading, hasPendingWrites: isAdminRolePending } = useDoc<{ isAdmin: boolean }>(adminRoleDocRef);
 
   // Combine loading states and derive admin status
   const isLoading = isUserLoading || isUserDataLoading || isAdminRoleLoading;
-  const isRoleVerifiedAdmin = userData?.role === 'admin';
+  const isProfileAdmin = userData?.role === 'admin';
   const hasAdminDoc = adminRole?.isAdmin === true;
-  // A user is only truly verified if the role doc exists AND has no pending writes on the client.
-  const isAdminVerified = isRoleVerifiedAdmin && hasAdminDoc && !isAdminRolePending;
+  // A user is only truly verified if their profile says they are an admin,
+  // the roles_admin doc exists and confirms it, and there are no pending writes.
+  const isAdminVerified = isProfileAdmin && hasAdminDoc && !isAdminRolePending;
   
   // Self-healing and redirection logic
   useEffect(() => {
-    if (isUserLoading || isUserDataLoading || isAdminRoleLoading) {
+    if (isLoading) {
       return; // Wait until all initial data is loaded to prevent premature redirects
     }
 
     // 1. Unauthenticated users are redirected to login
     if (!user) {
-      if (pathname !== "/admin/login") {
-        router.replace("/admin/login");
+      if (pathname !== '/admin/login') {
+        router.replace('/admin/login');
       }
       return;
     }
 
     // 2. Authenticated, but inconsistent data (e.g., no user profile)
     if (!userData) {
-      router.replace("/login"); // Or a dedicated error/setup page
+      router.replace('/login'); // Or a dedicated error/setup page
       return;
     }
 
+    const isUserAnAdminInProfile = userData.role === 'admin';
+
     // 3. Authenticated, but not an admin based on their employee profile
-    if (userData.role !== 'admin') {
-      router.replace("/employee");
+    if (!isUserAnAdminInProfile) {
+      router.replace('/employee');
       return;
     }
     
     // At this point, we know the user's profile role is 'admin'.
+    const adminRoleDocExists = adminRole?.isAdmin === true;
     
-    // 4. Self-healing: If their profile is admin but the `roles_admin` doc is missing, create it.
-    if (!hasAdminDoc && adminRoleDocRef) {
-      // This write will trigger the `useDoc` hook for `adminRoleDocRef`.
-      // The `isAdminVerified` flag will remain false until this write is confirmed
-      // on the server, thanks to the `hasPendingWrites` check.
-      setDoc(adminRoleDocRef, { isAdmin: true });
+    // 4. Self-healing: If profile is admin but the `roles_admin` doc is missing, and no write is pending, create it.
+    if (isUserAnAdminInProfile && !adminRoleDocExists && adminRoleDocRef && !isAdminRolePending) {
+      setDocumentNonBlocking(adminRoleDocRef, { isAdmin: true }, { merge: false });
     }
     
+    // A user is only truly verified if the role doc exists AND has no pending writes on the client.
+    const isNowAdminVerified = isUserAnAdminInProfile && adminRoleDocExists && !isAdminRolePending;
+
     // 5. If fully verified as admin, redirect away from the login page to the dashboard.
-    if (isAdminVerified && pathname === "/admin/login") {
-      router.replace("/admin");
+    if (isNowAdminVerified && pathname === '/admin/login') {
+      router.replace('/admin');
     }
 
   }, [
+    isLoading,
     user, 
     userData, 
     adminRole,
-    isUserLoading, 
-    isUserDataLoading, 
-    isAdminRoleLoading, 
+    isAdminRolePending,
     adminRoleDocRef, 
     pathname, 
     router,
-    isAdminVerified,
-    hasAdminDoc,
   ]);
 
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
@@ -155,7 +156,7 @@ export default function AdminLayout({
                 <SidebarMenuButton
                   asChild
                   isActive={
-                    item.href === "/admin"
+                    item.href === '/admin'
                       ? pathname === item.href
                       : pathname.startsWith(item.href)
                   }
