@@ -33,10 +33,16 @@ const statusColors: Record<TaskStatus, string> = {
 export default function AdminDashboard() {
   const { firestore } = useFirebase();
   
-  const employeesQuery = useMemoFirebase(() => query(collection(firestore, "employees")), [firestore]);
+  const employeesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, "employees"));
+  }, [firestore]);
   const { data: employees } = useCollection<User>(employeesQuery);
 
-  const tasksQuery = useMemoFirebase(() => query(collectionGroup(firestore, "workTasks")), [firestore]);
+  const tasksQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collectionGroup(firestore, "workTasks"));
+  }, [firestore]);
   const { data: tasks } = useCollection<Task>(tasksQuery);
 
   const employeeCount = employees?.length || 0;
