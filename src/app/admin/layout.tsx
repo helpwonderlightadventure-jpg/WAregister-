@@ -35,22 +35,11 @@ const navItems = [
 
 function AdminPages({ children }: { children: React.ReactNode }) {
   const { firestore } = useFirebase();
-  const [canQuery, setCanQuery] = useState(false);
-
-  // The parent AdminLayout component ensures this component only renders for verified admins.
-  // However, there can be a brief moment of eventual consistency on Firestore's backend
-  // after permissions are first created. Adding a small delay here ensures that the `exists()`
-  // check in security rules has the latest data before the query runs, preventing a race condition.
-  useEffect(() => {
-    const timer = setTimeout(() => setCanQuery(true), 1000); // 1-second delay for reliability
-    return () => clearTimeout(timer);
-  }, []);
-
 
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
-    if (!firestore || !canQuery) return null;
+    if (!firestore) return null;
     return query(collectionGroup(firestore, 'leaveRequests'), where('status', '==', 'Pending'));
-  }, [firestore, canQuery]);
+  }, [firestore]);
 
   const { data: pendingLeaveRequests } = useCollection<LeaveRequest>(pendingLeaveRequestsQuery);
   const pendingRequestsCount = pendingLeaveRequests?.length ?? 0;

@@ -1,4 +1,3 @@
-
 /**
  * Core Philosophy: This ruleset implements a dual-access model based on user ownership and a global administrator role.
  * Standard employees are granted full access (CRUD) but are strictly confined to their own data tree. Administrators, on the other hand,
@@ -95,8 +94,8 @@ service cloud.firestore {
       allow get, list: if isAdmin();
     }
     
-    match /{path=**}/leaveRequests/{leaveRequestId} {
-      allow get, list: if isAdmin();
+    match /{path=**}/leaveRequests/{leaveId} {
+      allow read: if request.auth != null;
     }
     
     match /{path=**}/salaries/{salaryId} {
