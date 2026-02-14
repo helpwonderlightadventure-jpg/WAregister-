@@ -6,8 +6,7 @@ import { format } from 'date-fns';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { CalendarIcon, Plane } from 'lucide-react';
-import type { DateRange } from 'react-day-picker';
+import { Plane } from 'lucide-react';
 
 import { useCollection, useFirebase, setDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import type { LeaveRequest, LeaveRequestStatus } from '@/lib/types';
@@ -49,17 +48,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
-import { cn } from '@/lib/utils';
-
 
 const leaveRequestFormSchema = z.object({
   leaveType: z.string().min(1, 'Please specify the type of leave.'),
-  dates: z.object({
-    from: z.date({ required_error: 'A start date is required.' }),
-    to: z.date({ required_error: 'An end date is required.' }),
-  }, { required_error: 'Please select a date range.' }),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Start date must be in YYYY-MM-DD format." }),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "End date must be in YYYY-MM-DD format." }),
   reason: z.string().min(1, 'Please provide a reason for your leave.'),
 });
 
@@ -90,12 +83,14 @@ export default function EmployeeLeavePage() {
     resolver: zodResolver(leaveRequestFormSchema),
     defaultValues: {
       leaveType: '',
+      startDate: '',
+      endDate: '',
       reason: '',
     },
   });
 
   async function onSubmit(data: LeaveRequestFormValues) {
-    if (!firestore || !user || !data.dates?.from || !data.dates?.to) return;
+    if (!firestore || !user) return;
     
     const leaveRequestsCollectionRef = collection(firestore, 'employees', user.uid, 'leaveRequests');
     const newDocRef = doc(leaveRequestsCollectionRef);
@@ -103,8 +98,8 @@ export default function EmployeeLeavePage() {
     const newLeaveRequest: Omit<LeaveRequest, 'id'> = {
       employeeId: user.uid,
       requestDate: new Date().toISOString(),
-      startDate: data.dates.from.toISOString(),
-      endDate: data.dates.to.toISOString(),
+      startDate: new Date(data.startDate).toISOString(),
+      endDate: new Date(data.endDate).toISOString(),
       leaveType: data.leaveType,
       reason: data.reason,
       status: 'Pending',
@@ -160,55 +155,34 @@ export default function EmployeeLeavePage() {
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name="dates"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>Leave Dates</FormLabel>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                id="date"
-                                variant={"outline"}
-                                className={cn(
-                                  "w-full justify-start text-left font-normal",
-                                  !field.value?.from && "text-muted-foreground"
-                                )}
-                              >
-                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                {field.value?.from ? (
-                                  field.value.to ? (
-                                    <>
-                                      {format(field.value.from, "LLL dd, y")} -{" "}
-                                      {format(field.value.to, "LLL dd, y")}
-                                    </>
-                                  ) : (
-                                    format(field.value.from, "LLL dd, y")
-                                  )
-                                ) : (
-                                  <span>Pick a date range</span>
-                                )}
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                              initialFocus
-                              mode="range"
-                              defaultMonth={field.value?.from}
-                              selected={field.value as DateRange}
-                              onSelect={field.onChange}
-                              numberOfMonths={2}
-                              disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
-                            />
-                          </PopoverContent>
-                        </Popover>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="startDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Start Date</FormLabel>
+                          <FormControl>
+                            <Input placeholder="YYYY-MM-DD" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="endDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>End Date</FormLabel>
+                          <FormControl>
+                            <Input placeholder="YYYY-MM-DD" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                   <FormField
                     control={form.control}
                     name="reason"
