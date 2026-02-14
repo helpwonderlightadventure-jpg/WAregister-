@@ -53,18 +53,21 @@ export default function AdminLoginPage() {
           if (userData.role === "admin") {
             router.replace("/admin");
           } else {
+            // User is not an admin, sign them out and show an error.
             auth.signOut();
             toast({
               variant: "destructive",
               title: "Access Denied",
-              description: "You do not have administrative privileges.",
+              description: "You do not have administrative privileges. Please use the employee login page.",
             });
           }
         } else {
+           // User exists in auth, but not in firestore. This is an inconsistent state.
+           auth.signOut();
            toast({
             variant: "destructive",
-            title: "Error",
-            description: "User data not found.",
+            title: "Account Error",
+            description: "Your user account data could not be found. Please sign up again.",
           });
         }
       });
