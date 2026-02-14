@@ -88,6 +88,10 @@ export default function EmployeeLeavePage() {
 
   const form = useForm<LeaveRequestFormValues>({
     resolver: zodResolver(leaveRequestFormSchema),
+    defaultValues: {
+      leaveType: '',
+      reason: '',
+    },
   });
 
   async function onSubmit(data: LeaveRequestFormValues) {
