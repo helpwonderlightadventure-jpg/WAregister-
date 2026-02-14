@@ -33,17 +33,20 @@ const navItems = [
   { href: '/admin/payroll', icon: Banknote, label: 'Payroll' },
 ];
 
-function AdminPages({ children }: { children: React.ReactNode }) {
+function AdminPages({ children, userData }: { children: React.ReactNode; userData: User | null }) {
   const { firestore } = useFirebase();
+  const pathname = usePathname();
 
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    // Only create the query if firestore is available and the user is confirmed to be an admin.
+    if (!firestore || userData?.role !== 'admin') {
+      return null;
+    }
     return query(collectionGroup(firestore, 'leaveRequests'), where('status', '==', 'Pending'));
-  }, [firestore]);
+  }, [firestore, userData]);
 
   const { data: pendingLeaveRequests } = useCollection<LeaveRequest>(pendingLeaveRequestsQuery);
   const pendingRequestsCount = pendingLeaveRequests?.length ?? 0;
-  const pathname = usePathname();
 
   return (
     <SidebarProvider>
@@ -104,8 +107,6 @@ export default function AdminLayout({
   const userDocRef = useMemoFirebase(() => (user ? doc(firestore, 'employees', user.uid) : null), [firestore, user]);
   const { data: userData, isLoading: isUserDataLoading, hasPendingWrites } = useDoc<User>(userDocRef);
 
-  // isDataLoading now includes the pending writes check. This ensures that we wait for the server
-  // to confirm the user's role before proceeding, fixing the race condition.
   const isDataLoading = isUserLoading || isUserDataLoading || hasPendingWrites;
 
   useEffect(() => {
@@ -168,6 +169,6 @@ export default function AdminLayout({
     );
   }
 
-  // Only render the full admin layout if all checks pass.
-  return <AdminPages>{children}</AdminPages>;
+  // Only render the full admin layout if all checks pass and we have user data.
+  return <AdminPages userData={userData}>{children}</AdminPages>;
 }
