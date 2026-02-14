@@ -68,9 +68,7 @@ const taskFormSchema = z.object({
   employeeId: z.string({ required_error: 'Please select an employee.' }),
   title: z.string().min(1, 'Task title is required.'),
   description: z.string().min(1, 'Task description is required.'),
-  deadline: z.date({
-    required_error: "A deadline is required.",
-  }),
+  deadline: z.string().min(1, 'Deadline is required.'),
 });
 
 type TaskFormValues = z.infer<typeof taskFormSchema>;
@@ -108,6 +106,12 @@ export default function AdminTasksPage() {
   
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
+    defaultValues: {
+      employeeId: undefined,
+      title: "",
+      description: "",
+      deadline: "",
+    }
   });
 
   async function onAssignSubmit(data: TaskFormValues) {
@@ -123,7 +127,7 @@ export default function AdminTasksPage() {
     const newTask: Omit<Task, 'id' | 'completionDate'> = {
       title: data.title,
       description: data.description,
-      deadline: format(data.deadline, 'yyyy-MM-dd'),
+      deadline: data.deadline,
       employeeId: data.employeeId,
       status: 'Pending',
       employeeEmail: selectedEmployee.email,
@@ -143,9 +147,9 @@ export default function AdminTasksPage() {
         await generateAssignmentEmail({
           workTitle: data.title,
           workDescription: data.description,
-          deadlineDate: format(data.deadline, 'PPP'), // Format for human readability in email
+          deadlineDate: format(new Date(data.deadline), 'PPP'), // Format for human readability in email
           employeeEmail: selectedEmployee.email,
-          employeeId: selectedEmployee.employeeId,
+          assignedBy: adminUser.fullName,
         });
         toast({
             title: 'Email Sent',
@@ -239,39 +243,11 @@ export default function AdminTasksPage() {
                   control={form.control}
                   name="deadline"
                   render={({ field }) => (
-                    <FormItem className="flex flex-col">
+                    <FormItem>
                       <FormLabel>Deadline</FormLabel>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant={"outline"}
-                              className={cn(
-                                "w-full pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground"
-                              )}
-                            >
-                              {field.value ? (
-                                format(field.value, "PPP")
-                              ) : (
-                                <span>Pick a date</span>
-                              )}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            selected={field.value}
-                            onSelect={field.onChange}
-                            disabled={(date) =>
-                              date < new Date() || date < new Date("1900-01-01")
-                            }
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
+                      <FormControl>
+                         <Input placeholder="YYYY-MM-DD" {...field} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}

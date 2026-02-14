@@ -18,12 +18,12 @@ const GenerateAssignmentEmailInputSchema = z.object({
     .describe('A detailed description of the work task.'),
   deadlineDate: z
     .string()
-    .describe('The deadline date for the work task (e.g., "YYYY-MM-DD").'),
+    .describe('The deadline date for the work task (e.g., "Month Day, Year").'),
   employeeEmail: z
     .string()
     .email()
     .describe('The email address of the employee to whom the work is assigned.'),
-  employeeId: z.string().describe('The unique identifier of the employee.'),
+  assignedBy: z.string().describe('The name of the administrator who assigned the task.'),
 });
 export type GenerateAssignmentEmailInput = z.infer<
   typeof GenerateAssignmentEmailInputSchema
@@ -43,32 +43,6 @@ export async function generateAssignmentEmail(
   return generateAssignmentEmailFlow(input);
 }
 
-const generateAssignmentEmailPrompt = ai.definePrompt({
-  name: 'generateAssignmentEmailPrompt',
-  input: {schema: GenerateAssignmentEmailInputSchema},
-  output: {schema: GenerateAssignmentEmailOutputSchema},
-  prompt: `You are an automated email generator for an office management system.
-Your task is to create a clear, professional, and informative email to an employee regarding a new work assignment.
-
-The email should be from the "Office Management System" and addressed to the employee.
-It must include the work title, its description, and the deadline.
-
-Here are the details for the assignment:
-Work Title: {{{workTitle}}}
-Work Description: {{{workDescription}}}
-Deadline Date: {{{deadlineDate}}}
-Employee ID: {{{employeeId}}}
-
-Please generate only the email subject and body in JSON format.
-
-Example Output:
-{
-  "subject": "New Work Assignment: [Work Title]",
-  "body": "Dear Employee,\\nThis email is to inform you about a new work assignment.\\n\\nWork Title: [Work Title]\\nDescription: [Work Description]\\nDeadline: [Deadline Date]\\n\\nPlease ensure to complete this task by the deadline.\\n\\nBest regards,\\nOffice Management System"
-}
-`,
-});
-
 const generateAssignmentEmailFlow = ai.defineFlow(
   {
     name: 'generateAssignmentEmailFlow',
@@ -76,20 +50,29 @@ const generateAssignmentEmailFlow = ai.defineFlow(
     outputSchema: GenerateAssignmentEmailOutputSchema,
   },
   async input => {
-    // 1. Generate the email content
-    const {output} = await generateAssignmentEmailPrompt(input);
-    if (!output) {
-      throw new Error('Failed to generate email content.');
-    }
+    // 1. Construct the email content from a template
+    const subject = `New Task Assigned: ${input.workTitle}`;
+    const body = `A new task has been assigned to you.
 
-    // 2. Send the email using the new service
+Task: ${input.workTitle}
+Description: ${input.workDescription}
+Assigned by: ${input.assignedBy}
+Deadline: ${input.deadlineDate}
+
+Please complete this task by the deadline.
+
+Best regards,
+Office Management System
+`;
+
+    // 2. Send the email using the email service
     await sendEmail({
       to: input.employeeEmail,
-      subject: output.subject,
-      html: output.body.replace(/\n/g, '<br>'), // Convert newlines to breaks for HTML email
+      subject: subject,
+      html: body.replace(/\n/g, '<br>'), // Convert newlines to breaks for HTML email
     });
     
-    // 3. Return the generated content (as before)
-    return output;
+    // 3. Return the generated content
+    return { subject, body };
   }
 );
