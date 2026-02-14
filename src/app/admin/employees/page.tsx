@@ -13,7 +13,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 
-import { useCollection, useFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useFirebase, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import type { User } from '@/lib/types';
 import {
   Table,
@@ -91,7 +91,7 @@ export default function AdminEmployeesPage() {
   const { firestore } = useFirebase();
   const { toast } = useToast();
 
-  const employeesQuery = React.useMemo(() => {
+  const employeesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'employees'));
   }, [firestore]);

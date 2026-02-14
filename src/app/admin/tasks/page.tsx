@@ -15,7 +15,7 @@ import * as z from 'zod';
 import { format } from 'date-fns';
 import { Calendar as CalendarIcon, CheckCircle, Clock, Users, FileText } from 'lucide-react';
 
-import { useCollection, useFirebase, addDocumentNonBlocking } from '@/firebase';
+import { useCollection, useFirebase, addDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import type { User, Task, TaskStatus } from '@/lib/types';
 import { generateAssignmentEmail } from '@/ai/flows/generate-assignment-email-flow';
 import {
@@ -89,13 +89,13 @@ export default function AdminTasksPage() {
   
   const [isAssignDialogOpen, setIsAssignDialogOpen] = React.useState(false);
 
-  const employeesQuery = React.useMemo(() => {
+  const employeesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'employees'));
   }, [firestore]);
   const { data: employees } = useCollection<User>(employeesQuery);
 
-  const tasksQuery = React.useMemo(() => {
+  const tasksQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collectionGroup(firestore, 'workTasks'));
   }, [firestore]);
