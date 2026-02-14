@@ -28,7 +28,6 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Briefcase, Mail, Pen, Phone } from "lucide-react";
 import { useCollection, useDoc, useFirebase, setDocumentNonBlocking } from "@/firebase";
 import { collection, doc, query, where } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { useMemoFirebase } from "@/firebase/provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +38,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useForm } from "react-hook-form";
@@ -67,17 +67,16 @@ const profileFormSchema = z.object({
   fullName: z.string().min(1, "Full name is required."),
   jobTitle: z.string().min(1, "Job title is required."),
   contact: z.string().optional(),
+  avatar: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
 });
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 export default function EmployeeDashboard() {
-  const { user, firestore, storage, isUserLoading } = useFirebase();
+  const { user, firestore, isUserLoading } = useFirebase();
   const [leave, setLeave] = useState<Leave | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const { toast } = useToast();
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
   const userDocRef = useMemoFirebase(() => {
     if (!user) return null;
@@ -97,6 +96,7 @@ export default function EmployeeDashboard() {
       fullName: "",
       jobTitle: "",
       contact: "",
+      avatar: "",
     },
   });
 
@@ -106,9 +106,8 @@ export default function EmployeeDashboard() {
         fullName: userData.fullName,
         jobTitle: userData.jobTitle,
         contact: userData.contact || "",
+        avatar: userData.avatar.startsWith('http') ? userData.avatar : '',
       });
-      setAvatarFile(null);
-      setAvatarPreview(null);
     }
   }, [userData, form, isEditDialogOpen]);
 
@@ -122,26 +121,20 @@ export default function EmployeeDashboard() {
     if (!userDocRef || !user || !userData) return;
     
     try {
-      let newAvatarUrl = userData.avatar;
-
-      if (avatarFile) {
-        const storageRef = ref(storage, `avatars/${user.uid}`);
-        await uploadBytes(storageRef, avatarFile);
-        newAvatarUrl = await getDownloadURL(storageRef);
-      }
-      
-      const finalData: User = {
-        ...userData,
-        ...data,
-        avatar: newAvatarUrl,
+      const updateData: Partial<User> = {
+        fullName: data.fullName,
+        jobTitle: data.jobTitle,
+        contact: data.contact,
         lastUpdated: new Date().toISOString(),
       };
 
-      await setDocumentNonBlocking(userDocRef, finalData, { merge: true });
+      if (data.avatar && data.avatar.startsWith('http')) {
+        updateData.avatar = data.avatar;
+      }
+      
+      await setDocumentNonBlocking(userDocRef, updateData, { merge: true });
       
       setIsEditDialogOpen(false);
-      setAvatarFile(null);
-      setAvatarPreview(null);
       
       toast({
         title: "Profile Updated",
@@ -157,8 +150,10 @@ export default function EmployeeDashboard() {
     }
   }
   
+  const watchedAvatarUrl = form.watch('avatar');
+  
   const userAvatar =
-    avatarPreview ||
+    watchedAvatarUrl ||
     (userData?.avatar && userData.avatar.startsWith("http")
       ? userData.avatar
       : PlaceHolderImages.find((p) => p.id === userData?.avatar)?.imageUrl);
@@ -190,29 +185,26 @@ export default function EmployeeDashboard() {
                         </DialogDescription>
                     </DialogHeader>
                      <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onProfileSubmit)} className="space-y-6">
+                        <form onSubmit={form.handleSubmit(onProfileSubmit)} className="space-y-4">
                             <div className="space-y-2 text-center">
-                                <label htmlFor="avatar-upload" className="cursor-pointer">
-                                    <Avatar className="h-24 w-24 mb-2 mx-auto">
-                                        <AvatarImage src={userAvatar} alt={userData.fullName} />
-                                        <AvatarFallback>{userData.fullName.split(" ").map((n) => n[0]).join("")}</AvatarFallback>
-                                    </Avatar>
-                                    <Input 
-                                        id="avatar-upload"
-                                        type="file"
-                                        accept="image/png, image/jpeg"
-                                        className="hidden"
-                                        onChange={(e) => {
-                                            if (e.target.files && e.target.files[0]) {
-                                                const file = e.target.files[0];
-                                                setAvatarFile(file);
-                                                setAvatarPreview(URL.createObjectURL(file));
-                                            }
-                                        }}
-                                    />
-                                </label>
-                                <Button type="button" variant="link" onClick={() => document.getElementById('avatar-upload')?.click()}>Change Picture</Button>
+                                <Avatar className="h-24 w-24 mb-2 mx-auto">
+                                    <AvatarImage src={userAvatar} alt={userData.fullName} />
+                                    <AvatarFallback>{userData.fullName.split(" ").map((n) => n[0]).join("")}</AvatarFallback>
+                                </Avatar>
                             </div>
+                            <FormField
+                                control={form.control}
+                                name="avatar"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Avatar URL</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="https://example.com/image.png" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="fullName"
@@ -253,6 +245,9 @@ export default function EmployeeDashboard() {
                                 )}
                             />
                             <DialogFooter>
+                                <DialogClose asChild>
+                                    <Button type="button" variant="outline">Cancel</Button>
+                                </DialogClose>
                                 <Button type="submit" disabled={form.formState.isSubmitting}>
                                     {form.formState.isSubmitting ? "Saving..." : "Save changes"}
                                 </Button>
