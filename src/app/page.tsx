@@ -64,7 +64,7 @@ export default function Home() {
             <div className="container grid max-w-5xl items-center gap-8 px-4 md:grid-cols-2">
                 <div className="space-y-6">
                     <h1 className="text-4xl font-headline font-bold tracking-tighter sm:text-5xl md:text-6xl">
-                    Welcome to <span className="text-primary">OfficeZen</span>
+                    Welcome to <span className="text-primary">W.A</span>
                     </h1>
                     <p className="text-lg text-muted-foreground">
                     Your all-in-one solution for modern office management. Streamline tasks, manage employees, and boost productivity effortlessly.
@@ -90,7 +90,7 @@ export default function Home() {
       </main>
       <footer className="border-t bg-card">
           <div className="container mx-auto px-4 py-6 text-center text-sm text-muted-foreground">
-              © {new Date().getFullYear()} OfficeZen. All Rights Reserved.
+              © {new Date().getFullYear()} W.A. All Rights Reserved.
           </div>
       </footer>
     </div>

@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { FirebaseClientProvider } from '@/firebase';
 
 export const metadata: Metadata = {
-  title: 'OfficeZen',
+  title: 'W.A',
   description: 'A modern Office Management System',
 };
 
