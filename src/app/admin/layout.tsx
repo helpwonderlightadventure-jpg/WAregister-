@@ -17,7 +17,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Logo } from '@/components/logo';
 import { UserNav } from '@/components/user-nav';
 import { useFirebase, useCollection, useMemoFirebase, useDoc, setDocumentNonBlocking } from '@/firebase';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { doc, collectionGroup, query, where } from 'firebase/firestore';
 import type { User, LeaveRequest } from '@/lib/types';
@@ -35,13 +35,22 @@ const navItems = [
 
 function AdminPages({ children }: { children: React.ReactNode }) {
   const { firestore } = useFirebase();
+  const [canQuery, setCanQuery] = useState(false);
 
   // The parent AdminLayout component already ensures that this component only renders
-  // when the user is a fully verified admin. Therefore, we can query directly without a delay.
+  // when the user is a fully verified admin. However, there can be a brief moment
+  // of inconsistency in Firestore's backend. Adding a small delay ensures that
+  // the `exists()` check in security rules has the latest data.
+  useEffect(() => {
+    const timer = setTimeout(() => setCanQuery(true), 500); // Delay of 500ms
+    return () => clearTimeout(timer);
+  }, []);
+
+
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canQuery) return null;
     return query(collectionGroup(firestore, 'leaveRequests'), where('status', '==', 'Pending'));
-  }, [firestore]);
+  }, [firestore, canQuery]);
 
   const { data: pendingLeaveRequests } = useCollection<LeaveRequest>(pendingLeaveRequestsQuery);
   const pendingRequestsCount = pendingLeaveRequests?.length ?? 0;
