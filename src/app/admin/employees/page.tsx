@@ -93,6 +93,7 @@ const employeeFormSchema = z.object({
 
 const addEmployeeFormSchema = z.object({
   fullName: z.string().min(1, 'Full name is required'),
+  employeeId: z.string().min(1, 'Employee ID is required'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters.'),
   jobTitle: z.string().min(1, 'Job title is required'),
@@ -131,6 +132,7 @@ export default function AdminEmployeesPage() {
     resolver: zodResolver(addEmployeeFormSchema),
     defaultValues: {
       fullName: '',
+      employeeId: '',
       email: '',
       password: '',
       jobTitle: '',
@@ -210,7 +212,7 @@ export default function AdminEmployeesPage() {
       const newUserData: User = {
           uid: user.uid,
           id: user.uid,
-          employeeId: user.uid, // Default employeeId to UID, can be changed by admin later
+          employeeId: data.employeeId,
           fullName: data.fullName,
           email: data.email,
           role: data.role,
@@ -288,6 +290,17 @@ export default function AdminEmployeesPage() {
                         <FormItem>
                           <FormLabel>Full Name</FormLabel>
                           <FormControl><Input {...field} placeholder="John Doe" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addForm.control}
+                      name="employeeId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Employee ID</FormLabel>
+                          <FormControl><Input {...field} placeholder="EMP12345" /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
