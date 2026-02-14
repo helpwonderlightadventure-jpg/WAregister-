@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -11,17 +10,16 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarTrigger,
-  SidebarMenuBadge,
 } from '@/components/ui/sidebar';
 import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote, Scale } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Logo } from '@/components/logo';
 import { UserNav } from '@/components/user-nav';
-import { useFirebase, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { useFirebase, useDoc, useMemoFirebase } from '@/firebase';
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { doc, collectionGroup, query, where } from 'firebase/firestore';
-import type { User, LeaveRequest } from '@/lib/types';
+import { doc } from 'firebase/firestore';
+import type { User } from '@/lib/types';
 
 const navItems = [
   { href: '/admin', icon: LayoutDashboard, label: 'Dashboard' },
@@ -34,19 +32,7 @@ const navItems = [
 ];
 
 function AdminPages({ children, userData }: { children: React.ReactNode; userData: User | null }) {
-  const { firestore } = useFirebase();
   const pathname = usePathname();
-
-  const pendingLeaveRequestsQuery = useMemoFirebase(() => {
-    // Only create the query if firestore is available and the user is confirmed to be an admin.
-    if (!firestore || userData?.role !== 'admin') {
-      return null;
-    }
-    return query(collectionGroup(firestore, 'leaveRequests'), where('status', '==', 'Pending'));
-  }, [firestore, userData]);
-
-  const { data: pendingLeaveRequests } = useCollection<LeaveRequest>(pendingLeaveRequestsQuery);
-  const pendingRequestsCount = pendingLeaveRequests?.length ?? 0;
 
   return (
     <SidebarProvider>
@@ -72,9 +58,6 @@ function AdminPages({ children, userData }: { children: React.ReactNode; userDat
                     <span>{item.label}</span>
                   </Link>
                 </SidebarMenuButton>
-                {item.href === '/admin/leave' && pendingRequestsCount > 0 && (
-                  <SidebarMenuBadge>{pendingRequestsCount}</SidebarMenuBadge>
-                )}
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
