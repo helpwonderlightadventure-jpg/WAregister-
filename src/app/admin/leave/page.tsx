@@ -56,14 +56,14 @@ export default function AdminLeavePage() {
   }, [firestore]);
   const { data: leaveRequests, isLoading } = useCollection<LeaveRequest>(leaveRequestsQuery);
 
-  const handleStatusUpdate = async (request: LeaveRequest, status: 'Approved' | 'Rejected') => {
+  const handleStatusUpdate = async (request: LeaveRequest, status: LeaveRequestStatus) => {
     if (!firestore) return;
     const requestRef = doc(firestore, 'employees', request.employeeId, 'leaveRequests', request.id);
     try {
       await updateDocumentNonBlocking(requestRef, { status });
       toast({
-        title: `Request ${status}`,
-        description: `Leave request has been ${status.toLowerCase()}.`,
+        title: `Request Status Updated`,
+        description: `Leave request has been set to ${status.toLowerCase()}.`,
       });
     } catch (error) {
       toast({
@@ -113,25 +113,29 @@ export default function AdminLeavePage() {
                         <Badge variant="outline" className={statusColors[request.status]}>{request.status}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        {request.status === 'Pending' && (
-                           <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <span className="sr-only">Open menu</span>
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                <DropdownMenuItem onClick={() => handleStatusUpdate(request, 'Approved')}>
-                                  Approve
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleStatusUpdate(request, 'Rejected')}>
-                                  Reject
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <span className="sr-only">Open menu</span>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Change Status</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={() => handleStatusUpdate(request, 'Approved')}>
+                              Approve
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleStatusUpdate(request, 'Rejected')}>
+                              Reject
+                            </DropdownMenuItem>
+                             <DropdownMenuItem onClick={() => handleStatusUpdate(request, 'Pending')}>
+                              Set to Pending
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleStatusUpdate(request, 'Cancelled')}>
+                              Cancel
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   );
