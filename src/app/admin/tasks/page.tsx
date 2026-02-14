@@ -4,15 +4,13 @@ import * as React from 'react';
 import {
   collection,
   collectionGroup,
-  doc,
-  addDoc,
   query,
 } from 'firebase/firestore';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
-import { Calendar as CalendarIcon, CheckCircle, Clock, Users, FileText } from 'lucide-react';
+import { CheckCircle, Clock, Users, FileText } from 'lucide-react';
 
 import { useCollection, useFirebase, addDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import type { User, Task, TaskStatus } from '@/lib/types';
@@ -60,17 +58,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
 const taskFormSchema = z.object({
   employeeId: z.string({ required_error: 'Please select an employee.' }),
   title: z.string().min(1, 'Task title is required.'),
   description: z.string().min(1, 'Task description is required.'),
-  deadline: z.date({ required_error: 'A deadline date is required.' }),
+  deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Please use YYYY-MM-DD format." }),
 });
 
 type TaskFormValues = z.infer<typeof taskFormSchema>;
@@ -87,7 +82,6 @@ export default function AdminTasksPage() {
   const { toast } = useToast();
   
   const [isAssignDialogOpen, setIsAssignDialogOpen] = React.useState(false);
-  const [isCalendarOpen, setIsCalendarOpen] = React.useState(false);
 
   const employeesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -107,7 +101,7 @@ export default function AdminTasksPage() {
       employeeId: undefined,
       title: '',
       description: '',
-      deadline: undefined,
+      deadline: '',
     },
   });
 
@@ -123,9 +117,7 @@ export default function AdminTasksPage() {
     const tasksCollectionRef = collection(firestore, 'employees', data.employeeId, 'workTasks');
     const newTask: Omit<Task, 'id'> = {
       ...data,
-      deadline: format(data.deadline, 'yyyy-MM-dd'),
       status: 'Pending',
-      employeeId: data.employeeId,
     };
     
     try {
@@ -140,7 +132,7 @@ export default function AdminTasksPage() {
         await generateAssignmentEmail({
           workTitle: data.title,
           workDescription: data.description,
-          deadlineDate: format(data.deadline, 'PPP'),
+          deadlineDate: format(new Date(data.deadline), 'PPP'), // Format for human readability in email
           employeeEmail: selectedEmployee.email,
           employeeId: selectedEmployee.employeeId,
         });
@@ -236,42 +228,11 @@ export default function AdminTasksPage() {
                   control={form.control}
                   name="deadline"
                   render={({ field }) => (
-                    <FormItem className="flex flex-col">
+                    <FormItem>
                       <FormLabel>Deadline</FormLabel>
-                      <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant={"outline"}
-                              className={cn(
-                                "w-full pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground"
-                              )}
-                            >
-                              {field.value ? (
-                                format(field.value, "PPP")
-                              ) : (
-                                <span>Pick a date</span>
-                              )}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            selected={field.value}
-                            onSelect={(date) => {
-                              field.onChange(date);
-                              setIsCalendarOpen(false);
-                            }}
-                            disabled={(date) =>
-                              date < new Date(new Date().setHours(0, 0, 0, 0))
-                            }
-                            initialFocus={false}
-                          />
-                        </PopoverContent>
-                      </Popover>
+                      <FormControl>
+                        <Input placeholder="YYYY-MM-DD" {...field} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
