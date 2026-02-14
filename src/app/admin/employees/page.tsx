@@ -7,13 +7,18 @@ import {
   doc,
   query,
   deleteDoc,
+  setDoc,
 } from 'firebase/firestore';
+import {
+  createUserWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
 import { MoreHorizontal } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 
-import { useCollection, useFirebase, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirebase, updateDocumentNonBlocking, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import type { User } from '@/lib/types';
 import {
   Table,
@@ -86,10 +91,19 @@ const employeeFormSchema = z.object({
   role: z.enum(['admin', 'employee']),
 });
 
+const addEmployeeFormSchema = z.object({
+  fullName: z.string().min(1, 'Full name is required'),
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(6, 'Password must be at least 6 characters.'),
+  jobTitle: z.string().min(1, 'Job title is required'),
+  role: z.enum(['admin', 'employee']),
+});
+
 type EmployeeFormValues = z.infer<typeof employeeFormSchema>;
+type AddEmployeeFormValues = z.infer<typeof addEmployeeFormSchema>;
 
 export default function AdminEmployeesPage() {
-  const { firestore } = useFirebase();
+  const { firestore, auth } = useFirebase();
   const { toast } = useToast();
 
   const employeesQuery = useMemoFirebase(() => {
@@ -100,9 +114,10 @@ export default function AdminEmployeesPage() {
   const { data: employees, isLoading } = useCollection<User>(employeesQuery);
 
   const [isEditDialogOpen, setIsEditDialogOpen] = React.useState(false);
+  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [selectedEmployee, setSelectedEmployee] = React.useState<User | null>(null);
 
-  const form = useForm<EmployeeFormValues>({
+  const editForm = useForm<EmployeeFormValues>({
     resolver: zodResolver(employeeFormSchema),
     defaultValues: {
       fullName: '',
@@ -111,17 +126,28 @@ export default function AdminEmployeesPage() {
       role: 'employee',
     },
   });
+  
+  const addForm = useForm<AddEmployeeFormValues>({
+    resolver: zodResolver(addEmployeeFormSchema),
+    defaultValues: {
+      fullName: '',
+      email: '',
+      password: '',
+      jobTitle: '',
+      role: 'employee',
+    }
+  });
 
   React.useEffect(() => {
     if (selectedEmployee) {
-      form.reset({
+      editForm.reset({
         fullName: selectedEmployee.fullName,
         employeeId: selectedEmployee.employeeId,
         jobTitle: selectedEmployee.jobTitle,
         role: selectedEmployee.role,
       });
     }
-  }, [selectedEmployee, form]);
+  }, [selectedEmployee, editForm]);
   
   const handleEdit = (employee: User) => {
     setSelectedEmployee(employee);
@@ -169,14 +195,168 @@ export default function AdminEmployeesPage() {
     }
   }
 
+  async function onAddSubmit(data: AddEmployeeFormValues) {
+    if (!firestore || !auth) return;
+    addForm.formState.isSubmitting = true;
+
+    try {
+      // Since we are using the client-side SDK, this will temporarily sign out the admin
+      // and sign in the new user. We must sign out the new user immediately after.
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const user = userCredential.user;
+
+      const userDocRef = doc(firestore, "employees", user.uid);
+      
+      const newUserData: User = {
+          uid: user.uid,
+          id: user.uid,
+          employeeId: user.uid, // Default employeeId to UID, can be changed by admin later
+          fullName: data.fullName,
+          email: data.email,
+          role: data.role,
+          jobTitle: data.jobTitle,
+          contact: '',
+          avatar: `avatar-${Math.floor(Math.random() * 7) + 1}`,
+          hireDate: new Date().toISOString(),
+          dateCreated: new Date().toISOString(),
+          lastUpdated: new Date().toISOString(),
+      };
+
+      await setDoc(userDocRef, newUserData, { merge: false });
+
+      if (data.role === 'admin') {
+        const adminRoleRef = doc(firestore, "roles_admin", user.uid);
+        await setDoc(adminRoleRef, { isAdmin: true }, { merge: false });
+      }
+
+      toast({
+        title: "Employee Created",
+        description: `Account for ${data.fullName} created. You will now be logged out.`,
+      });
+
+      // Sign out the newly created user. This will cause the admin to be redirected
+      // to the login page, where they must sign in again.
+      await signOut(auth);
+
+    } catch (error: any) {
+      let errorMessage = "An unexpected error occurred.";
+      if (error.code === 'auth/email-already-in-use') {
+          errorMessage = "This email is already registered.";
+      }
+      toast({
+        variant: "destructive",
+        title: "Creation Failed",
+        description: errorMessage,
+      });
+    } finally {
+       addForm.formState.isSubmitting = false;
+       setIsAddDialogOpen(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <Card>
+       <Card>
         <CardHeader>
-          <CardTitle>Employee Management</CardTitle>
-          <CardDescription>
-            View, edit, and manage all employees in the system.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Employee Management</CardTitle>
+              <CardDescription>
+                View, edit, and manage all employees in the system.
+              </CardDescription>
+            </div>
+            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+              <DialogTrigger asChild>
+                <Button>Add Employee</Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Add New Employee</DialogTitle>
+                  <DialogDescription>
+                    Create a new employee account and profile.
+                  </DialogDescription>
+                </DialogHeader>
+                <Form {...addForm}>
+                  <form
+                    onSubmit={addForm.handleSubmit(onAddSubmit)}
+                    className="space-y-4"
+                  >
+                    <FormField
+                      control={addForm.control}
+                      name="fullName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Full Name</FormLabel>
+                          <FormControl><Input {...field} placeholder="John Doe" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addForm.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email</FormLabel>
+                          <FormControl><Input {...field} type="email" placeholder="name@company.com" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addForm.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Temporary Password</FormLabel>
+                          <FormControl><Input {...field} type="password" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addForm.control}
+                      name="jobTitle"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Job Title</FormLabel>
+                          <FormControl><Input {...field} placeholder="e.g. Software Engineer" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addForm.control}
+                      name="role"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Role</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select a role" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="employee">Employee</SelectItem>
+                              <SelectItem value="admin">Admin</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <DialogFooter>
+                      <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                      <Button type="submit" disabled={addForm.formState.isSubmitting}>
+                        {addForm.formState.isSubmitting ? 'Creating...' : 'Create Employee'}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </Form>
+              </DialogContent>
+            </Dialog>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
@@ -249,13 +429,13 @@ export default function AdminEmployeesPage() {
                                   Update the details for {selectedEmployee?.fullName}.
                                 </DialogDescription>
                               </DialogHeader>
-                              <Form {...form}>
+                              <Form {...editForm}>
                                 <form
-                                  onSubmit={form.handleSubmit(onEditSubmit)}
+                                  onSubmit={editForm.handleSubmit(onEditSubmit)}
                                   className="space-y-4"
                                 >
                                   <FormField
-                                    control={form.control}
+                                    control={editForm.control}
                                     name="fullName"
                                     render={({ field }) => (
                                       <FormItem>
@@ -268,7 +448,7 @@ export default function AdminEmployeesPage() {
                                     )}
                                   />
                                   <FormField
-                                    control={form.control}
+                                    control={editForm.control}
                                     name="employeeId"
                                     render={({ field }) => (
                                       <FormItem>
@@ -281,7 +461,7 @@ export default function AdminEmployeesPage() {
                                     )}
                                   />
                                   <FormField
-                                    control={form.control}
+                                    control={editForm.control}
                                     name="jobTitle"
                                     render={({ field }) => (
                                       <FormItem>
@@ -294,7 +474,7 @@ export default function AdminEmployeesPage() {
                                     )}
                                   />
                                   <FormField
-                                    control={form.control}
+                                    control={editForm.control}
                                     name="role"
                                     render={({ field }) => (
                                       <FormItem>
