@@ -19,9 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import type { Task, User } from "@/lib/types";
 import { Building, CheckCircle, Clock, Users } from "lucide-react";
 import type { TaskStatus } from "@/lib/types";
-import { useCollection, useFirebase } from "@/firebase";
+import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, collectionGroup, query } from "firebase/firestore";
-import { useMemoFirebase } from "@/firebase/provider";
 
 const statusColors: Record<TaskStatus, string> = {
   Completed: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400 border-green-300 dark:border-green-600",

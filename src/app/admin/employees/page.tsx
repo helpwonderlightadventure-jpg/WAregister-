@@ -220,7 +220,7 @@ export default function AdminEmployeesPage() {
                       <TableCell>{employee.role}</TableCell>
                       <TableCell className="text-right">
                         <AlertDialog>
-                          <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                          <Dialog open={isEditDialogOpen && selectedEmployee?.id === employee.id} onOpenChange={(isOpen) => { if (!isOpen) setSelectedEmployee(null); setIsEditDialogOpen(isOpen);}}>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" className="h-8 w-8 p-0">
