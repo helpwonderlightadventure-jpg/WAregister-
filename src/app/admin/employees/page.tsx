@@ -81,6 +81,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const employeeFormSchema = z.object({
   fullName: z.string().min(1, 'Full name is required'),
+  employeeId: z.string().min(1, 'Employee ID is required'),
   jobTitle: z.string().min(1, 'Job title is required'),
   role: z.enum(['admin', 'employee']),
 });
@@ -105,6 +106,7 @@ export default function AdminEmployeesPage() {
     resolver: zodResolver(employeeFormSchema),
     defaultValues: {
       fullName: '',
+      employeeId: '',
       jobTitle: '',
       role: 'employee',
     },
@@ -114,6 +116,7 @@ export default function AdminEmployeesPage() {
     if (selectedEmployee) {
       form.reset({
         fullName: selectedEmployee.fullName,
+        employeeId: selectedEmployee.employeeId,
         jobTitle: selectedEmployee.jobTitle,
         role: selectedEmployee.role,
       });
@@ -257,6 +260,19 @@ export default function AdminEmployeesPage() {
                                     render={({ field }) => (
                                       <FormItem>
                                         <FormLabel>Full Name</FormLabel>
+                                        <FormControl>
+                                          <Input {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                      </FormItem>
+                                    )}
+                                  />
+                                  <FormField
+                                    control={form.control}
+                                    name="employeeId"
+                                    render={({ field }) => (
+                                      <FormItem>
+                                        <FormLabel>Employee ID</FormLabel>
                                         <FormControl>
                                           <Input {...field} />
                                         </FormControl>
