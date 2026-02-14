@@ -70,12 +70,14 @@ export default function EmployeeLayout({
               return (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
+                    asChild
                     isActive={isActive}
                     tooltip={{ children: item.label }}
-                    onClick={() => router.push(item.href)}
                   >
-                    <item.icon />
-                    <span>{item.label}</span>
+                    <Link href={item.href}>
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               );

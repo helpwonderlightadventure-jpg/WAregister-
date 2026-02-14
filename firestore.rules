@@ -85,6 +85,22 @@ service cloud.firestore {
     function isEmployeeIdImmutable() {
       return request.resource.data.employeeId == resource.data.employeeId;
     }
+    
+    // -------------------------------------------------------------------------
+    // Collection Group Rules
+    // -------------------------------------------------------------------------
+
+    /**
+     * @description Allows administrators to perform collection group queries across all 'workTasks'
+     * subcollections. This is essential for the admin dashboard to get a global view of all tasks.
+     * @path /{path=**}/workTasks/{workTaskId}
+     * @allow (get, list) An admin can list all tasks across all employees.
+     * @deny (get, list) A non-admin cannot perform this query.
+     * @principle Grants broad, read-only access for a privileged role to enable system-wide reporting.
+     */
+    match /{path=**}/workTasks/{workTaskId} {
+      allow get, list: if isAdmin();
+    }
 
     // -------------------------------------------------------------------------
     // Collection Rules
@@ -124,7 +140,7 @@ service cloud.firestore {
 
     /**
      * @description Manages work tasks assigned to an employee. The employee can manage their
-     * own tasks, and admins can manage any employee's tasks.
+     * own tasks, and admins can manage any employee's tasks. This rule is for direct collection access.
      * @path /employees/{uid}/workTasks/{workTaskId}
      * @allow (get) User 'user_123' can read their own task at `/employees/user_123/workTasks/task_abc`.
      * @deny (create) User 'user_123' cannot create a task under another user's path at `/employees/user_456/workTasks/task_def`.
