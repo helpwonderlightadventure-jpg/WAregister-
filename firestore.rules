@@ -64,7 +64,7 @@ service cloud.firestore {
     }
     
     match /{path=**}/leaveRequests/{leaveId} {
-      allow get, list: if isAdmin();
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == resource.data.employeeId);
     }
     
     match /{path=**}/salaries/{salaryId} {
