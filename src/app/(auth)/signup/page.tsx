@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { User } from "@/lib/types";
+import { notifyAdminOnSignup } from "@/ai/flows/notify-admin-on-signup-flow";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
@@ -78,6 +79,16 @@ export default function SignupPage() {
       };
 
       await setDocumentNonBlocking(userDocRef, newUserData, { merge: false });
+
+      // Notify admin about the new signup
+      if (userRole === 'employee') {
+        try {
+          await notifyAdminOnSignup({ newUserEmail: values.email });
+        } catch (notificationError) {
+          // Log the error but don't block the user. The signup was successful.
+          console.error("Failed to send admin notification email:", notificationError);
+        }
+      }
 
       toast({
         title: "Signup Successful",
