@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -88,6 +87,7 @@ export default function AdminTasksPage() {
   const { toast } = useToast();
   
   const [isAssignDialogOpen, setIsAssignDialogOpen] = React.useState(false);
+  const [isCalendarOpen, setIsCalendarOpen] = React.useState(false);
 
   const employeesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -238,7 +238,7 @@ export default function AdminTasksPage() {
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Deadline</FormLabel>
-                      <Popover>
+                      <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
@@ -261,11 +261,13 @@ export default function AdminTasksPage() {
                           <Calendar
                             mode="single"
                             selected={field.value}
-                            onSelect={field.onChange}
+                            onSelect={(date) => {
+                              field.onChange(date);
+                              setIsCalendarOpen(false);
+                            }}
                             disabled={(date) =>
                               date < new Date(new Date().setHours(0, 0, 0, 0))
                             }
-                            initialFocus
                           />
                         </PopoverContent>
                       </Popover>
