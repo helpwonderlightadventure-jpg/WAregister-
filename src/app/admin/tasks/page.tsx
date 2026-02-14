@@ -69,6 +69,7 @@ const taskFormSchema = z.object({
   employeeId: z.string({ required_error: 'Please select an employee.' }),
   title: z.string().min(1, 'Task title is required.'),
   description: z.string().min(1, 'Task description is required.'),
+  deadline: z.string().optional(),
 });
 
 type TaskFormValues = z.infer<typeof taskFormSchema>;
@@ -110,6 +111,7 @@ export default function AdminTasksPage() {
       employeeId: undefined,
       title: "",
       description: "",
+      deadline: "",
     }
   });
 
@@ -123,7 +125,7 @@ export default function AdminTasksPage() {
     }
 
     const tasksCollectionRef = collection(firestore, 'tasks');
-    const newTask: Omit<Task, 'id' | 'completionDate' | 'deadline'> = {
+    const newTask: Omit<Task, 'id' | 'completionDate'> = {
       title: data.title,
       description: data.description,
       employeeId: data.employeeId,
@@ -131,6 +133,7 @@ export default function AdminTasksPage() {
       employeeEmail: selectedEmployee.email,
       assignedBy: adminUser.fullName,
       assignedDate: new Date().toISOString(),
+      deadline: data.deadline || undefined,
     };
     
     try {
@@ -145,6 +148,7 @@ export default function AdminTasksPage() {
         await generateAssignmentEmail({
           workTitle: data.title,
           workDescription: data.description,
+          deadlineDate: data.deadline,
           employeeEmail: selectedEmployee.email,
           assignedBy: adminUser.fullName,
         });
@@ -230,7 +234,20 @@ export default function AdminTasksPage() {
                     <FormItem>
                       <FormLabel>Task Description</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Provide a detailed description of the task, including any deadlines..." {...field} />
+                        <Textarea placeholder="Provide a detailed description of the task..." {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="deadline"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Deadline (Optional)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="YYYY-MM-DD" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
