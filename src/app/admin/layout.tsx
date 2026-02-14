@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -17,10 +16,10 @@ import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote, Sc
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
-import { useFirebase, useCollection, useMemoFirebase } from "@/firebase";
-import { useEffect, useState } from "react";
+import { useFirebase, useCollection, useMemoFirebase, useDoc, setDocumentNonBlocking } from "@/firebase";
+import { useEffect } from "react";
 import Link from "next/link";
-import { doc, getDoc, collectionGroup, query, where, setDoc } from "firebase/firestore";
+import { doc, collectionGroup, query, where } from "firebase/firestore";
 import type { User, LeaveRequest } from "@/lib/types";
 
 
@@ -42,7 +41,60 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { user, isUserLoading, firestore } = useFirebase();
-  const [isAdminVerified, setIsAdminVerified] = useState(false);
+
+  // Get employee profile data
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, "employees", user.uid);
+  }, [firestore, user]);
+  const { data: userData, isLoading: isUserDataLoading } = useDoc<User>(userDocRef);
+
+  // Get admin role data from the sentinel collection
+  const adminRoleDocRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, "roles_admin", user.uid);
+  }, [firestore, user]);
+  const { data: adminRole, isLoading: isAdminRoleLoading } = useDoc<{ isAdmin: boolean }>(adminRoleDocRef);
+
+  // Combine loading states and derive admin status
+  const isLoading = isUserLoading || isUserDataLoading || isAdminRoleLoading;
+  const isRoleVerifiedAdmin = userData?.role === 'admin';
+  const hasAdminDoc = adminRole?.isAdmin === true;
+  const isAdminVerified = isRoleVerifiedAdmin && hasAdminDoc;
+  
+  // Self-healing and redirection logic
+  useEffect(() => {
+    if (isLoading) return; // Wait for all data to load before making decisions
+
+    if (!user) {
+      if (pathname !== "/admin/login") {
+        router.replace("/admin/login");
+      }
+      return;
+    }
+
+    if (userData && userData.role !== 'admin') {
+      router.replace("/employee");
+      return;
+    }
+
+    if (!userData) {
+      // User is authenticated, but no profile exists. Redirect to login to handle this state.
+      router.replace("/login");
+      return;
+    }
+
+    // Self-healing: if user is 'admin' in their profile but missing the roles_admin doc, create it.
+    if (isRoleVerifiedAdmin && !hasAdminDoc && adminRoleDocRef) {
+      setDocumentNonBlocking(adminRoleDocRef, { isAdmin: true });
+      // The useDoc hook will automatically pick up this change and trigger a re-render.
+    }
+    
+    if (isAdminVerified && pathname === "/admin/login") {
+      router.replace("/admin");
+    }
+
+  }, [user, userData, isLoading, isRoleVerifiedAdmin, hasAdminDoc, adminRoleDocRef, pathname, router, isAdminVerified]);
 
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdminVerified) return null;
@@ -51,55 +103,13 @@ export default function AdminLayout({
   const { data: pendingLeaveRequests } = useCollection<LeaveRequest>(pendingLeaveRequestsQuery);
   const pendingRequestsCount = pendingLeaveRequests?.length ?? 0;
 
-  useEffect(() => {
-    if (isUserLoading) return; 
-
-    if (!user) {
-      if (pathname !== "/admin/login") {
-        router.replace("/admin/login");
-      }
-      return;
-    }
-    
-    setIsAdminVerified(false);
-    const userDocRef = doc(firestore, "employees", user.uid);
-    getDoc(userDocRef).then((docSnap) => {
-      if (docSnap.exists()) {
-        const userData = docSnap.data() as User;
-        if (userData.role !== "admin") {
-          router.replace("/employee");
-        } else {
-          // Self-healing: Ensure roles_admin document exists for admins
-          const adminRoleRef = doc(firestore, "roles_admin", user.uid);
-          getDoc(adminRoleRef).then(adminDocSnap => {
-            if (!adminDocSnap.exists()) {
-              // The roles are out of sync. Fix it by creating the admin role document.
-              // This is safe because we already confirmed userData.role is 'admin'.
-              // The security rules allow a user to create their own admin role doc.
-              setDoc(adminRoleRef, { isAdmin: true }).then(() => {
-                setIsAdminVerified(true);
-              }).catch(err => console.error("Failed to self-heal admin role:", err));
-            } else {
-              setIsAdminVerified(true);
-            }
-          });
-          
-          if (pathname === "/admin/login") {
-            router.replace("/admin");
-          }
-        }
-      } else {
-        router.replace("/login");
-      }
-    });
-
-  }, [user, isUserLoading, router, pathname, firestore]);
-
   if (pathname === '/admin/login') {
     return <>{children}</>;
   }
   
-  if (isUserLoading || !user || !isAdminVerified) {
+  if (isLoading || !isAdminVerified) {
+    // If user is authenticated but not yet a verified admin, show loading.
+    // This prevents rendering child components that depend on admin permissions.
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">

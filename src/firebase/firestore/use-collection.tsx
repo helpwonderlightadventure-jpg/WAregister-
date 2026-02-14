@@ -94,8 +94,8 @@ export function useCollection<T = any>(
         if (memoizedTargetRefOrQuery.type === 'collection') {
           path = (memoizedTargetRefOrQuery as CollectionReference).path;
         } else if (internalQuery?._query?.collectionGroup) {
-          // For collection group queries, the 'path' is just the collection ID.
-          path = internalQuery._query.collectionGroup;
+          // For collection group queries, the path represents the group ID, not a specific document path.
+          path = `(collectionGroup: ${internalQuery._query.collectionGroup})`;
         } else if (internalQuery?._query?.path?.canonicalString) {
           // For regular queries on a collection.
           path = internalQuery._query.path.canonicalString();
