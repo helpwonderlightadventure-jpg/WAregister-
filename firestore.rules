@@ -95,7 +95,7 @@ service cloud.firestore {
     }
     
     match /{path=**}/leaveRequests/{leaveId} {
-      allow read: if request.auth != null;
+      allow get, list: if isAdmin();
     }
     
     match /{path=**}/salaries/{salaryId} {
