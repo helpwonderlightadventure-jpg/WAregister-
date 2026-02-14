@@ -33,115 +33,18 @@ const navItems = [
   { href: '/admin/payroll', icon: Banknote, label: 'Payroll' },
 ];
 
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const { user, isUserLoading, firestore } = useFirebase();
+function AdminPages({ children }: { children: React.ReactNode }) {
+  const { firestore } = useFirebase();
 
-  // Get employee profile data
-  const userDocRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'employees', user.uid);
-  }, [firestore, user]);
-  const { data: userData, isLoading: isUserDataLoading } = useDoc<User>(userDocRef);
-
-  // Get admin role data from the sentinel collection
-  const adminRoleDocRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'roles_admin', user.uid);
-  }, [firestore, user]);
-  const { data: adminRole, isLoading: isAdminRoleLoading, hasPendingWrites: isAdminRolePending } = useDoc<{ isAdmin: boolean }>(adminRoleDocRef);
-
-  // Combine loading states and derive admin status
-  const isLoading = isUserLoading || isUserDataLoading || isAdminRoleLoading;
-  const isProfileAdmin = userData?.role === 'admin';
-  const hasAdminDoc = adminRole?.isAdmin === true;
-  // A user is only truly verified if their profile says they are an admin,
-  // the roles_admin doc exists and confirms it, and there are no pending writes.
-  const isAdminVerified = isProfileAdmin && hasAdminDoc && !isAdminRolePending;
-  
-  // Self-healing and redirection logic
-  useEffect(() => {
-    if (isLoading) {
-      return; // Wait until all initial data is loaded to prevent premature redirects
-    }
-
-    // 1. Unauthenticated users are redirected to login
-    if (!user) {
-      if (pathname !== '/admin/login') {
-        router.replace('/admin/login');
-      }
-      return;
-    }
-
-    // 2. Authenticated, but inconsistent data (e.g., no user profile)
-    if (!userData) {
-      router.replace('/login'); // Or a dedicated error/setup page
-      return;
-    }
-
-    const isUserAnAdminInProfile = userData.role === 'admin';
-
-    // 3. Authenticated, but not an admin based on their employee profile
-    if (!isUserAnAdminInProfile) {
-      router.replace('/employee');
-      return;
-    }
-    
-    // At this point, we know the user's profile role is 'admin'.
-    const adminRoleDocExists = adminRole?.isAdmin === true;
-    
-    // 4. Self-healing: If profile is admin but the `roles_admin` doc is missing, and no write is pending, create it.
-    if (isUserAnAdminInProfile && !adminRoleDocExists && adminRoleDocRef && !isAdminRolePending) {
-      setDocumentNonBlocking(adminRoleDocRef, { isAdmin: true }, { merge: false });
-    }
-    
-    // A user is only truly verified if the role doc exists AND has no pending writes on the client.
-    const isNowAdminVerified = isUserAnAdminInProfile && adminRoleDocExists && !isAdminRolePending;
-
-    // 5. If fully verified as admin, redirect away from the login page to the dashboard.
-    if (isNowAdminVerified && pathname === '/admin/login') {
-      router.replace('/admin');
-    }
-
-  }, [
-    isLoading,
-    user, 
-    userData, 
-    adminRole,
-    isAdminRolePending,
-    adminRoleDocRef, 
-    pathname, 
-    router,
-  ]);
-
+  // This query is now inside a component that only renders when isAdminVerified is true,
+  // guaranteeing that it will not run prematurely.
   const pendingLeaveRequestsQuery = useMemoFirebase(() => {
-    // Crucially, this query is only created when the user is fully verified as an admin.
-    if (!firestore || !isAdminVerified) return null;
     return query(collectionGroup(firestore, 'leaveRequests'), where('status', '==', 'Pending'));
-  }, [firestore, isAdminVerified]);
+  }, [firestore]);
+
   const { data: pendingLeaveRequests } = useCollection<LeaveRequest>(pendingLeaveRequestsQuery);
   const pendingRequestsCount = pendingLeaveRequests?.length ?? 0;
-
-  if (pathname === '/admin/login') {
-    return <>{children}</>;
-  }
-  
-  // Keep showing the loading spinner until all permissions are fully verified.
-  if (isLoading || !isAdminVerified) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p className="text-muted-foreground">Verifying permissions...</p>
-        </div>
-      </div>
-    );
-  }
+  const pathname = usePathname();
 
   return (
     <SidebarProvider>
@@ -187,5 +90,101 @@ export default function AdminLayout({
         </main>
       </SidebarInset>
     </SidebarProvider>
-  );
+  )
+}
+
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user, isUserLoading, firestore } = useFirebase();
+
+  const userDocRef = useMemoFirebase(() => (user ? doc(firestore, 'employees', user.uid) : null), [firestore, user]);
+  const { data: userData, isLoading: isUserDataLoading } = useDoc<User>(userDocRef);
+
+  const adminRoleDocRef = useMemoFirebase(() => (user ? doc(firestore, 'roles_admin', user.uid) : null), [firestore, user]);
+  const { data: adminRole, isLoading: isAdminRoleLoading, hasPendingWrites: isAdminRolePending } = useDoc<{ isAdmin: boolean }>(adminRoleDocRef);
+
+  const isCoreDataLoading = isUserLoading || isUserDataLoading;
+
+  useEffect(() => {
+    // Wait for the initial user and profile fetch to complete.
+    if (isCoreDataLoading) {
+      return;
+    }
+
+    // 1. Unauthenticated: Redirect to the admin login page.
+    if (!user) {
+      if (pathname !== '/admin/login') {
+        router.replace('/admin/login');
+      }
+      return;
+    }
+
+    // 2. Inconsistent State: User is authenticated, but their profile document doesn't exist.
+    if (!userData) {
+      router.replace('/login'); // Redirect to the general login/signup area.
+      return;
+    }
+
+    // 3. Unauthorized: User's profile is not 'admin'.
+    if (userData.role !== 'admin') {
+      router.replace('/employee');
+      return;
+    }
+
+    // At this point, we know the user's profile role is 'admin'.
+    // Now we manage the canonical `roles_admin` document.
+
+    // We wait until the check for the admin role doc is complete.
+    if (isAdminRoleLoading) {
+        return;
+    }
+
+    const adminRoleDocExists = adminRole?.isAdmin === true;
+
+    // 4. Self-Healing: If profile is 'admin' but the `roles_admin` doc is missing, create it.
+    if (!adminRoleDocExists && !isAdminRolePending && adminRoleDocRef) {
+      setDocumentNonBlocking(adminRoleDocRef, { isAdmin: true }, { merge: false });
+      // The `useDoc` hook will catch this change and trigger a re-render.
+      // We will show a loading state until this write is confirmed.
+    }
+
+    // 5. Verified Admin on Login Page: If fully verified, navigate away from login.
+    const isAdminFullyVerified = adminRoleDocExists && !isAdminRolePending;
+    if (isAdminFullyVerified && pathname === '/admin/login') {
+      router.replace('/admin');
+    }
+
+  }, [isCoreDataLoading, isAdminRoleLoading, user, userData, adminRole, isAdminRolePending, pathname, router, adminRoleDocRef]);
+
+  const isAdminVerified =
+    !isCoreDataLoading &&
+    userData?.role === 'admin' &&
+    !isAdminRoleLoading &&
+    adminRole?.isAdmin === true &&
+    !isAdminRolePending;
+
+  // Render the login page without the layout if the user is on it.
+  if (pathname === '/admin/login') {
+    return <>{children}</>;
+  }
+
+  // Show a loading screen until all core data is loaded AND admin status is fully verified.
+  if (!isAdminVerified) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-muted-foreground">Verifying permissions...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Once verified, render the full layout with its data-fetching children.
+  return <AdminPages>{children}</AdminPages>;
 }
