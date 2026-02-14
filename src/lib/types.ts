@@ -14,7 +14,7 @@ export type User = {
   lastUpdated: string;
 };
 
-export type TaskStatus = 'Pending' | 'In Progress' | 'Completed' | 'Late';
+export type TaskStatus = 'Pending' | 'In Progress' | 'Completed' | 'Late' | 'Submitted';
 
 export type Task = {
   id: string;

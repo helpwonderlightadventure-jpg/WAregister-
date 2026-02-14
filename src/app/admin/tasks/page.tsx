@@ -11,9 +11,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
-import { CheckCircle, Clock, Users, FileText, CalendarIcon } from 'lucide-react';
+import { CheckCircle, Clock, Users, FileText, CalendarIcon, MoreHorizontal } from 'lucide-react';
 
-import { useCollection, useFirebase, addDocumentNonBlocking, useMemoFirebase, useDoc } from '@/firebase';
+import { useCollection, useFirebase, addDocumentNonBlocking, useMemoFirebase, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import type { User, Task, TaskStatus } from '@/lib/types';
 import { generateAssignmentEmail } from '@/ai/flows/generate-assignment-email-flow';
 import {
@@ -61,6 +61,13 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
@@ -79,6 +86,7 @@ const statusColors: Record<TaskStatus, string> = {
   "In Progress": "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-400 border-blue-300 dark:border-blue-600",
   Pending: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-400 border-yellow-300 dark:border-yellow-600",
   Late: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-400 border-red-300 dark:border-red-600",
+  Submitted: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-400 border-purple-300 dark:border-purple-600",
 };
 
 export default function AdminTasksPage() {
@@ -114,6 +122,24 @@ export default function AdminTasksPage() {
       deadline: "",
     }
   });
+
+  const handleStatusUpdate = async (task: Task, status: TaskStatus) => {
+    if (!firestore) return;
+    const taskRef = doc(firestore, 'tasks', task.id);
+    try {
+      await updateDocumentNonBlocking(taskRef, { status });
+      toast({
+        title: 'Task Status Updated',
+        description: `Task "${task.title}" is now ${status}.`,
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Update Failed',
+        description: 'Could not update the task status.',
+      });
+    }
+  };
 
   async function onAssignSubmit(data: TaskFormValues) {
     if (!firestore || !adminUser) return;
@@ -279,12 +305,13 @@ export default function AdminTasksPage() {
                             <TableHead>Assigned To</TableHead>
                             <TableHead>Deadline</TableHead>
                             <TableHead>Status</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {isLoading ? (
                             <TableRow>
-                                <TableCell colSpan={4} className="h-24 text-center">Loading tasks...</TableCell>
+                                <TableCell colSpan={5} className="h-24 text-center">Loading tasks...</TableCell>
                             </TableRow>
                         ) : tasks && tasks.length > 0 ? (
                             tasks.map(task => {
@@ -297,12 +324,29 @@ export default function AdminTasksPage() {
                                         <TableCell>
                                             <Badge variant="outline" className={statusColors[task.status]}>{task.status}</Badge>
                                         </TableCell>
+                                        <TableCell className="text-right">
+                                            <DropdownMenu>
+                                              <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                                  <span className="sr-only">Open menu</span>
+                                                  <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                              </DropdownMenuTrigger>
+                                              <DropdownMenuContent align="end">
+                                                <DropdownMenuLabel>Change Status</DropdownMenuLabel>
+                                                <DropdownMenuItem onClick={() => handleStatusUpdate(task, 'Pending')}>Pending</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleStatusUpdate(task, 'In Progress')}>In Progress</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleStatusUpdate(task, 'Submitted')}>Submitted</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleStatusUpdate(task, 'Completed')}>Completed</DropdownMenuItem>
+                                              </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </TableCell>
                                     </TableRow>
                                 )
                             })
                         ) : (
                             <TableRow>
-                                <TableCell colSpan={4} className="h-24 text-center">No tasks found.</TableCell>
+                                <TableCell colSpan={5} className="h-24 text-center">No tasks found.</TableCell>
                             </TableRow>
                         )}
                     </TableBody>
