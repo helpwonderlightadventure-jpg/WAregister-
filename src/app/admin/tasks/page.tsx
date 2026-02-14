@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -68,7 +69,6 @@ const taskFormSchema = z.object({
   employeeId: z.string({ required_error: 'Please select an employee.' }),
   title: z.string().min(1, 'Task title is required.'),
   description: z.string().min(1, 'Task description is required.'),
-  deadline: z.string().min(1, 'Deadline is required.'),
 });
 
 type TaskFormValues = z.infer<typeof taskFormSchema>;
@@ -110,7 +110,6 @@ export default function AdminTasksPage() {
       employeeId: undefined,
       title: "",
       description: "",
-      deadline: "",
     }
   });
 
@@ -124,10 +123,9 @@ export default function AdminTasksPage() {
     }
 
     const tasksCollectionRef = collection(firestore, 'tasks');
-    const newTask: Omit<Task, 'id' | 'completionDate'> = {
+    const newTask: Omit<Task, 'id' | 'completionDate' | 'deadline'> = {
       title: data.title,
       description: data.description,
-      deadline: data.deadline,
       employeeId: data.employeeId,
       status: 'Pending',
       employeeEmail: selectedEmployee.email,
@@ -147,7 +145,6 @@ export default function AdminTasksPage() {
         await generateAssignmentEmail({
           workTitle: data.title,
           workDescription: data.description,
-          deadlineDate: format(new Date(data.deadline), 'PPP'), // Format for human readability in email
           employeeEmail: selectedEmployee.email,
           assignedBy: adminUser.fullName,
         });
@@ -233,26 +230,12 @@ export default function AdminTasksPage() {
                     <FormItem>
                       <FormLabel>Task Description</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Provide a detailed description of the task..." {...field} />
+                        <Textarea placeholder="Provide a detailed description of the task, including any deadlines..." {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                 <FormField
-                  control={form.control}
-                  name="deadline"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Deadline</FormLabel>
-                      <FormControl>
-                         <Input placeholder="YYYY-MM-DD" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
                 <DialogFooter>
                    <DialogClose asChild>
                       <Button variant="outline">Cancel</Button>
@@ -293,7 +276,7 @@ export default function AdminTasksPage() {
                                     <TableRow key={task.id}>
                                         <TableCell className="font-medium">{task.title}</TableCell>
                                         <TableCell>{employee?.fullName || 'N/A'}</TableCell>
-                                        <TableCell>{format(new Date(task.deadline), 'PPP')}</TableCell>
+                                        <TableCell>{task.deadline ? format(new Date(task.deadline), 'PPP') : 'N/A'}</TableCell>
                                         <TableCell>
                                             <Badge variant="outline" className={statusColors[task.status]}>{task.status}</Badge>
                                         </TableCell>

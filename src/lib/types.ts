@@ -1,3 +1,4 @@
+
 export type User = {
   id: string;
   uid: string;
@@ -19,7 +20,7 @@ export type Task = {
   id: string;
   title: string;
   description: string;
-  deadline: string; // YYYY-MM-DD
+  deadline?: string; // YYYY-MM-DD
   status: TaskStatus;
   employeeId: string;
   employeeEmail: string;

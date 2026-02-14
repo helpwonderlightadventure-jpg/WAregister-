@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Employee": {
@@ -124,7 +125,6 @@
         "employeeEmail",
         "title",
         "description",
-        "deadline",
         "status",
         "assignedDate",
         "assignedBy"

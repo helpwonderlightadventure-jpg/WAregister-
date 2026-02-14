@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A Genkit flow for generating and sending a professional email notification when a new work task is assigned to an employee.
@@ -18,6 +19,7 @@ const GenerateAssignmentEmailInputSchema = z.object({
     .describe('A detailed description of the work task.'),
   deadlineDate: z
     .string()
+    .optional()
     .describe('The deadline date for the work task (e.g., "Month Day, Year").'),
   employeeEmail: z
     .string()
@@ -50,6 +52,10 @@ const generateAssignmentEmailFlow = ai.defineFlow(
     outputSchema: GenerateAssignmentEmailOutputSchema,
   },
   async input => {
+    const deadlineLine = input.deadlineDate
+      ? `Deadline: ${input.deadlineDate}`
+      : `No deadline has been set for this task.`;
+      
     // 1. Construct the email content from a template
     const subject = `New Task Assigned: ${input.workTitle}`;
     const body = `A new task has been assigned to you.
@@ -57,9 +63,9 @@ const generateAssignmentEmailFlow = ai.defineFlow(
 Task: ${input.workTitle}
 Description: ${input.workDescription}
 Assigned by: ${input.assignedBy}
-Deadline: ${input.deadlineDate}
+${deadlineLine}
 
-Please complete this task by the deadline.
+Please review the task details and complete it as required.
 
 Best regards,
 Office Management System

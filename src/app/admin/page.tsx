@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -21,6 +22,7 @@ import { Building, CheckCircle, Clock, Users } from "lucide-react";
 import type { TaskStatus } from "@/lib/types";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query } from "firebase/firestore";
+import { format } from "date-fns";
 
 const statusColors: Record<TaskStatus, string> = {
   Completed: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400 border-green-300 dark:border-green-600",
@@ -49,7 +51,7 @@ export default function AdminDashboard() {
   const pendingTasks = tasks?.filter((t) => t.status === "Pending" || t.status === "In Progress").length || 0;
   
   const recentTasks = tasks
-    ?.sort((a, b) => new Date(b.deadline).getTime() - new Date(a.deadline).getTime())
+    ?.sort((a, b) => new Date(b.assignedDate).getTime() - new Date(a.assignedDate).getTime())
     .slice(0, 5) || [];
     
   return (
@@ -122,7 +124,7 @@ export default function AdminDashboard() {
                   <TableRow key={task.id}>
                     <TableCell className="font-medium">{task.title}</TableCell>
                     <TableCell>{employee?.fullName || 'N/A'}</TableCell>
-                    <TableCell>{task.deadline}</TableCell>
+                    <TableCell>{task.deadline ? format(new Date(task.deadline), 'PPP') : 'N/A'}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={statusColors[task.status]}>
                         {task.status}

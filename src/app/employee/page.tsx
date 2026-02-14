@@ -53,6 +53,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
 
 
 const statusColors: Record<TaskStatus, string> = {
@@ -326,7 +327,7 @@ export default function EmployeeDashboard() {
                             <p className="text-xs text-muted-foreground line-clamp-1">{task.description}</p>
                           </div>
                         </TableCell>
-                        <TableCell>{task.deadline}</TableCell>
+                        <TableCell>{task.deadline ? format(new Date(task.deadline), 'PPP') : 'N/A'}</TableCell>
                         <TableCell>
                            <Badge variant="outline" className={statusColors[task.status]}>
                             {task.status}
@@ -400,5 +401,3 @@ function DashboardSkeleton() {
     </div>
   );
 }
-
-    
