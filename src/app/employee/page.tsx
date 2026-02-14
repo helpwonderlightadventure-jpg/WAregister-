@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import CountUp from "@/components/ui/count-up";
 
 
 const statusColors: Record<TaskStatus, string> = {
@@ -285,15 +286,15 @@ export default function EmployeeDashboard() {
                     <div className="space-y-1 text-sm">
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Total:</span>
-                        <span>{balance.total} days</span>
+                        <span><CountUp to={balance.total} duration={1} /> days</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Used:</span>
-                        <span>{balance.used} days</span>
+                        <span><CountUp to={balance.used} duration={1} /> days</span>
                       </div>
                       <div className="flex justify-between font-medium text-base mt-2 pt-2 border-t">
                         <span className="text-muted-foreground">Remaining:</span>
-                        <span className="text-primary">{balance.remaining} days</span>
+                        <span className="text-primary"><CountUp to={balance.remaining} duration={1} /> days</span>
                       </div>
                     </div>
                   </div>
@@ -406,5 +407,3 @@ function DashboardSkeleton() {
     </div>
   );
 }
-
-    
