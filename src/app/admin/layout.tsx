@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -10,16 +11,17 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarTrigger,
+  SidebarMenuBadge,
 } from "@/components/ui/sidebar";
 import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote, Scale } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
-import { useFirebase } from "@/firebase";
+import { useFirebase, useCollection, useMemoFirebase } from "@/firebase";
 import { useEffect } from "react";
 import Link from "next/link";
-import { doc, getDoc } from "firebase/firestore";
-import type { User } from "@/lib/types";
+import { doc, getDoc, collectionGroup, query, where } from "firebase/firestore";
+import type { User, LeaveRequest } from "@/lib/types";
 
 
 const navItems = [
@@ -40,6 +42,13 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { user, isUserLoading, firestore } = useFirebase();
+
+  const pendingLeaveRequestsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collectionGroup(firestore, 'leaveRequests'), where('status', '==', 'Pending'));
+  }, [firestore]);
+  const { data: pendingLeaveRequests } = useCollection<LeaveRequest>(pendingLeaveRequestsQuery);
+  const pendingRequestsCount = pendingLeaveRequests?.length ?? 0;
 
   useEffect(() => {
     if (isUserLoading) return; 
@@ -106,6 +115,9 @@ export default function AdminLayout({
                     <span>{item.label}</span>
                   </Link>
                 </SidebarMenuButton>
+                {item.href === '/admin/leave' && pendingRequestsCount > 0 && (
+                  <SidebarMenuBadge>{pendingRequestsCount}</SidebarMenuBadge>
+                )}
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
