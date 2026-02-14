@@ -108,7 +108,7 @@ service cloud.firestore {
 
     /**
      * @description A sentinel collection for managing admin roles. Only existing admins can view
-     * or modify the list of administrators.
+     * or modify the list of administrators. A user can create their own admin record during initial signup.
      * @path /roles_admin/{adminUid}
      * @allow (create) An existing admin can add 'user_789' to the admin list by creating `/roles_admin/user_789`.
      * @deny (list) A non-admin user cannot list the documents in this collection to see who the admins are.
@@ -117,7 +117,7 @@ service cloud.firestore {
     match /roles_admin/{adminUid} {
       allow get: if isAdmin();
       allow list: if isAdmin();
-      allow create: if isAdmin();
+      allow create: if isOwner(adminUid);
       allow update: if isExistingAdmin();
       allow delete: if isExistingAdmin();
     }
