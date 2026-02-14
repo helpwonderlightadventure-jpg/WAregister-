@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useFirebase, initiateEmailSignIn } from "@/firebase";
-import { doc, getDoc, query, collection, where, getDocs } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -74,25 +75,19 @@ export default function AdminLoginPage() {
     setIsLoading(true);
     try {
       await initiateEmailSignIn(auth, values.email, values.password);
+      // The useEffect hook will handle redirection on success.
     } catch (error: any) {
        setIsLoading(false);
        let description = "An unexpected error occurred. Please try again.";
 
+       // The `auth/invalid-credential` error code covers both "user not found" and "wrong password".
+       // We provide a helpful message that covers both cases without a risky database query.
        if (error.code === 'auth/invalid-credential') {
-           if (values.email.toLowerCase() === 'wonderlightadventure@gmail.com') {
-               const q = query(collection(firestore, "employees"), where("email", "==", values.email.toLowerCase()));
-               const querySnapshot = await getDocs(q);
-               if (querySnapshot.empty) {
-                   description = "Administrator account not found. Please use the main signup page to create the admin account first.";
-               } else {
-                   description = "Invalid password. Please check your credentials and try again.";
-               }
-           } else {
-                description = "Invalid email or password. Please check your credentials and try again.";
-           }
+           description = "Invalid credentials. Please check your email and password. If you are the administrator and have not created an account, please do so on the main signup page first.";
        } else {
            description = error.message || description;
        }
+       
        toast({
         variant: "destructive",
         title: "Login Failed",
