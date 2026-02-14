@@ -11,7 +11,7 @@ import {
   SidebarMenuButton,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, FolderKanban } from "lucide-react";
+import { LayoutDashboard, Users, FolderKanban, CalendarDays, Plane, Banknote } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
@@ -26,6 +26,9 @@ const navItems = [
   { href: "/admin", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/admin/employees", icon: Users, label: "Employees" },
   { href: "/admin/tasks", icon: FolderKanban, label: "Tasks" },
+  { href: "/admin/attendance", icon: CalendarDays, label: "Attendance" },
+  { href: "/admin/leave", icon: Plane, label: "Leave Requests" },
+  { href: "/admin/payroll", icon: Banknote, label: "Payroll" },
 ];
 
 export default function AdminLayout({

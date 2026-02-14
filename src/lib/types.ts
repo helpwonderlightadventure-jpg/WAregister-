@@ -44,3 +44,41 @@ export type Leave = {
   used: number;
   remaining: number;
 };
+
+export type AttendanceStatus = 'Present' | 'Absent' | 'On Leave';
+
+export type AttendanceRecord = {
+  id: string;
+  employeeId: string;
+  recordDate: string; // date
+  status: AttendanceStatus;
+  checkInTime?: string; // date-time
+  checkOutTime?: string; // date-time
+};
+
+export type LeaveRequestStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+
+export type LeaveRequest = {
+  id: string;
+  employeeId: string;
+  requestDate: string; // date-time
+  startDate: string; // date
+  endDate: string; // date
+  leaveType: string;
+  reason: string;
+  status: LeaveRequestStatus;
+  approvedById?: string;
+};
+
+export type SalaryStatus = 'Paid' | 'Pending';
+
+export type Salary = {
+  id: string;
+  employeeId: string;
+  amount: number;
+  payDate: string; // date
+  payPeriodStart: string; // date
+  payPeriodEnd: string; // date
+  status: SalaryStatus;
+  dateCreated: string; // date-time
+};

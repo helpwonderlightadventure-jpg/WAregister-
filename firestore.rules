@@ -101,6 +101,18 @@ service cloud.firestore {
     match /{path=**}/workTasks/{workTaskId} {
       allow get, list: if isAdmin();
     }
+    
+    match /{path=**}/attendanceRecords/{attendanceRecordId} {
+      allow get, list: if isAdmin();
+    }
+    
+    match /{path=**}/leaveRequests/{leaveRequestId} {
+      allow get, list: if isAdmin();
+    }
+    
+    match /{path=**}/salaries/{salaryId} {
+      allow get, list: if isAdmin();
+    }
 
     // -------------------------------------------------------------------------
     // Collection Rules
@@ -211,6 +223,18 @@ service cloud.firestore {
       allow create: if (isOwner(uid) || isAdmin()) && incomingDataBelongsToOwner(uid);
       allow update: if (isExistingOwner(uid) || isExistingAdmin()) && isEmployeeIdImmutable();
       allow delete: if isExistingOwner(uid) || isExistingAdmin();
+    }
+    
+    /**
+     * @description Manages salary records for an employee. Only admins can create, update, or delete
+     * salary records to ensure data integrity and security. Employees can view their own salary records.
+     * @path /employees/{uid}/salaries/{salaryId}
+     */
+    match /employees/{uid}/salaries/{salaryId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create: if isAdmin() && incomingDataBelongsToOwner(uid);
+      allow update: if isAdmin() && isEmployeeIdImmutable();
+      allow delete: if isAdmin();
     }
   }
 }

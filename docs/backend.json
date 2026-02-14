@@ -262,6 +262,98 @@
         "reason",
         "status"
       ]
+    },
+    "Salary": {
+      "title": "Salary",
+      "type": "object",
+      "description": "Represents a salary payment record for an employee.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Salary entity."
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Reference to the Employee receiving the salary."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The gross salary amount for the pay period."
+        },
+        "payDate": {
+          "type": "string",
+          "format": "date",
+          "description": "The date the salary was paid."
+        },
+        "payPeriodStart": {
+          "type": "string",
+          "format": "date",
+          "description": "The start date of the pay period."
+        },
+        "payPeriodEnd": {
+          "type": "string",
+          "format": "date",
+          "description": "The end date of the pay period."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the payment (e.g., 'Paid', 'Pending')."
+        },
+        "dateCreated": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the salary record was created."
+        }
+      },
+      "required": [
+        "id",
+        "employeeId",
+        "amount",
+        "payDate",
+        "payPeriodStart",
+        "payPeriodEnd",
+        "status",
+        "dateCreated"
+      ]
+    },
+    "LeaveBalance": {
+      "title": "LeaveBalance",
+      "type": "object",
+      "description": "Tracks the leave balance for an employee for a specific leave type.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LeaveBalance record."
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "The ID of the employee this balance belongs to."
+        },
+        "leaveType": {
+          "type": "string",
+          "description": "The type of leave (e.g., 'Annual', 'Sick')."
+        },
+        "total": {
+          "type": "number",
+          "description": "The total number of leave days allocated per year."
+        },
+        "used": {
+          "type": "number",
+          "description": "The number of leave days already used."
+        },
+        "remaining": {
+          "type": "number",
+          "description": "The number of leave days remaining."
+        }
+      },
+      "required": [
+        "id",
+        "employeeId",
+        "leaveType",
+        "total",
+        "used",
+        "remaining"
+      ]
     }
   },
   "auth": {
@@ -299,6 +391,18 @@
             "description": "Stores leave requests submitted by an employee.",
             "schema": {
               "$ref": "#/entities/LeaveRequest"
+            }
+          },
+          "salaries": {
+            "description": "Stores salary payment records for an employee.",
+            "schema": {
+              "$ref": "#/entities/Salary"
+            }
+          },
+          "leaveBalances": {
+            "description": "Stores leave balance information for an employee.",
+            "schema": {
+              "$ref": "#/entities/LeaveBalance"
             }
           }
         }
