@@ -18,7 +18,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 
-import { useCollection, useFirebase, updateDocumentNonBlocking, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
+import { useCollection, useFirebase, updateDocumentNonBlocking, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import type { User } from '@/lib/types';
 import {
   Table,
@@ -178,6 +178,18 @@ export default function AdminEmployeesPage() {
 
     const employeeRef = doc(firestore, 'employees', selectedEmployee.id);
     try {
+      // Handle role change side-effects for permissions
+      if (data.role !== selectedEmployee.role) {
+        const adminRoleRef = doc(firestore, "roles_admin", selectedEmployee.id);
+        if (data.role === 'admin') {
+          // Grant admin privileges
+          await setDocumentNonBlocking(adminRoleRef, { isAdmin: true }, { merge: false });
+        } else {
+          // Revoke admin privileges
+          await deleteDocumentNonBlocking(adminRoleRef);
+        }
+      }
+
       await updateDocumentNonBlocking(employeeRef, {
         ...data,
         lastUpdated: new Date().toISOString(),
@@ -192,7 +204,7 @@ export default function AdminEmployeesPage() {
       toast({
         variant: 'destructive',
         title: 'Update Failed',
-        description: 'Could not update employee details.',
+        description: 'Could not update employee details. Please check permissions.',
       });
     }
   }
